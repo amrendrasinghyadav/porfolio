@@ -80,6 +80,7 @@ export default function SelectedWorkCarousel() {
         const canvasHost = canvasRef.current
         const section = stage?.closest<HTMLElement>(".selected-work")
         if (!stage || !canvasHost || !section) return
+        const contentPanel = section.closest<HTMLElement>(".work-content-panel")
 
         const introSeen = introEntered
         stage.dataset.introSeen = String(introSeen)
@@ -568,6 +569,11 @@ export default function SelectedWorkCarousel() {
         }
 
         const onScroll = () => {
+            if (contentPanel) {
+                const top = contentPanel.getBoundingClientRect().top
+                const reveal = top <= 0 ? "covered" : window.scrollY > 0 && top < window.innerHeight ? "entering" : "waiting"
+                if (contentPanel.dataset.reveal !== reveal) contentPanel.dataset.reveal = reveal
+            }
             if (phase === Phase.PREPARED && transition !== "transitioning" && visible && ready && stageIsReady()) startEntry()
             if (phase === Phase.INTRO && timeline) {
                 if (!visible || !stageIsReady()) timeline.pause()
@@ -603,6 +609,7 @@ export default function SelectedWorkCarousel() {
         window.addEventListener("touchcancel", onTouchEnd, { passive: true })
         window.addEventListener("keydown", onKeyDown)
         window.addEventListener("resize", schedule)
+        window.addEventListener("resize", onScroll)
         const onVisibilityChange = () => {
             if (document.visibilityState !== "visible") atlas?.setVisible([])
             else schedule()
@@ -707,6 +714,7 @@ export default function SelectedWorkCarousel() {
                 }
             }
         } catch { /* Browser scroll restoration remains available. */ }
+        onScroll()
         void prepare()
 
         return () => {
@@ -727,6 +735,7 @@ export default function SelectedWorkCarousel() {
             window.removeEventListener("touchcancel", onTouchEnd)
             window.removeEventListener("keydown", onKeyDown)
             window.removeEventListener("resize", schedule)
+            window.removeEventListener("resize", onScroll)
             document.removeEventListener("visibilitychange", onVisibilityChange)
             if (resizeListener) window.removeEventListener("resize", resizeListener)
             reduced.removeEventListener("change", schedule)

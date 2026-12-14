@@ -40,7 +40,7 @@ export default function HeroSection({ showTexture = true }: { showTexture?: bool
                     <TextRun>AND TIMELESS.</TextRun>
                 </h1>
             </div>
-            <GlassBubble sceneId={sceneId} />
+            <GlassBubble key={showTexture ? "textured" : "plain"} sceneId={sceneId} />
         </section>
     )
 }
