@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import Image from "next/image"
-import Link from "next/link"
 import { notFound } from "next/navigation"
 import CaseStudyNav from "@/components/CaseStudyNav"
+import CaseStudyRail from "@/components/CaseStudyRail"
 import FinalProductSlides from "@/components/FinalProductSlides"
+import NextCaseStudyCard from "@/components/NextCaseStudyCard"
 import OnboardingFlow from "@/components/OnboardingFlow"
 import ProcessBoard from "@/components/ProcessBoard"
 import ProcessSlides from "@/components/ProcessSlides"
@@ -564,13 +565,13 @@ export default async function ProjectPage({
 
     return (
         <main className="shell project-detail">
-            <aside className="project-detail__rail">
+            <CaseStudyRail>
                 <ProjectBackButton />
 
                 <div className="project-detail__rail-heading">
-                    <h2 className="project-detail__rail-title">
+                    <p className="project-detail__rail-title">
                         {project.title}
-                    </h2>
+                    </p>
                 </div>
 
                 <CaseStudyNav
@@ -586,16 +587,9 @@ export default async function ProjectPage({
                 />
 
                 {next && (
-                    <Link
-                        className="project-detail__rail-next"
-                        href={`/work/${next.slug}`}
-                    >
-                        <span>Next case study</span>
-                        <strong>{next.title}</strong>
-                        <span aria-hidden="true">→</span>
-                    </Link>
+                    <NextCaseStudyCard slug={next.slug} title={next.title} />
                 )}
-            </aside>
+            </CaseStudyRail>
 
             <article className="project-detail__content">
                 <header className="project-detail__header">

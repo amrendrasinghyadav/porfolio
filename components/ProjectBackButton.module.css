@@ -1,0 +1,33 @@
+.slot {
+    position: relative;
+    z-index: 2;
+    align-self: flex-start;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    --back-label-width: 0px;
+    --back-reveal-width: 0px;
+}
+
+.slot:hover, .slot:focus-within { --back-reveal-width: calc(var(--back-label-width) + 14px); }
+
+.slot :global(.slide-next-glass.nimbus-nav) {
+    inset: auto;
+    top: 0;
+    left: 0;
+    width: calc(40px + var(--back-reveal-width));
+    height: 40px;
+    transition: width 320ms cubic-bezier(0.4, 0, 0.6, 1), transform 320ms cubic-bezier(0.2, 1.4, 0.5, 1);
+    transform-origin: 20px center;
+}
+
+.slot:active :global(.slide-next-glass.nimbus-nav) { transform: scale(0.96); }
+.link { position: relative; display: flex; align-items: center; width: 100%; height: 100%; border-radius: 999px; color: #0021cc; font: var(--type-nav); text-decoration: none; }
+.link:focus-visible { outline: 2px solid #0021cc; outline-offset: 3px; }
+.arrow { display: block; width: 40px; height: 40px; flex: none; background: currentColor; mask: url("/icons/accolade-arrow-left.svg") center / 18px 14px no-repeat; -webkit-mask: url("/icons/accolade-arrow-left.svg") center / 18px 14px no-repeat; }
+.reveal { display: block; width: var(--back-reveal-width); overflow: hidden; opacity: 0; white-space: nowrap; interpolate-size: numeric-only; transition: width 320ms cubic-bezier(0.4, 0, 0.6, 1), opacity 320ms cubic-bezier(0.4, 0, 0.6, 1); }
+.reveal > span { display: block; width: max-content; }
+.slot:hover .reveal, .slot:focus-within .reveal { opacity: 1; }
+
+@media (max-width: 980px) { .slot { margin: 0 8px 4px; } }
+@media (prefers-reduced-motion: reduce) { .slot :global(.slide-next-glass.nimbus-nav), .reveal { transition: none; } }

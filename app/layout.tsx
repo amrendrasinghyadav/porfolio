@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next"
-import Intro from "@/components/Intro"
 import SiteNav from "@/components/SiteNav"
+import "./typography.css"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -33,7 +33,6 @@ export default function RootLayout({
                     {children}
                 </div>
 
-                <Intro />
             </body>
         </html>
     )

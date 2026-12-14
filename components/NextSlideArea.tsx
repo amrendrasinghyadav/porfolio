@@ -3,10 +3,13 @@
 import {
     useEffect,
     useRef,
+    useState,
     type MouseEvent,
     type PointerEvent,
     type ReactNode,
 } from "react"
+import { motion, useReducedMotion } from "framer-motion"
+import LiquidNavGlass from "./LiquidNavGlass"
 
 type NextSlideAreaProps = {
     children: ReactNode
@@ -21,9 +24,13 @@ export default function NextSlideArea({
     onPrevious,
     onNext,
 }: NextSlideAreaProps) {
-    const cursorRef = useRef<HTMLSpanElement>(null)
+    const cursorRef = useRef<HTMLDivElement>(null)
+    const areaRef = useRef<HTMLDivElement>(null)
     const frameRef = useRef<number | null>(null)
     const cursorPositionRef = useRef({ x: 0, y: 0 })
+    const [visible, setVisible] = useState(false)
+    const [pressed, setPressed] = useState(false)
+    const reduceMotion = useReducedMotion()
 
     useEffect(() => {
         return () => {
@@ -34,7 +41,7 @@ export default function NextSlideArea({
     }, [])
 
     const positionCursor = (event: PointerEvent<HTMLDivElement>) => {
-        if (event.pointerType !== "mouse") return
+        if (event.pointerType !== "mouse" || reduceMotion) return
 
         const bounds = event.currentTarget.getBoundingClientRect()
         const edgeInset = 48
@@ -70,14 +77,17 @@ export default function NextSlideArea({
     }
 
     const showCursor = (event: PointerEvent<HTMLDivElement>) => {
-        if (event.pointerType !== "mouse") return
+        if (event.pointerType !== "mouse" || reduceMotion) return
 
         positionCursor(event)
         cursorRef.current?.setAttribute("data-visible", "true")
+        setVisible(true)
     }
 
     const hideCursor = () => {
         cursorRef.current?.removeAttribute("data-visible")
+        setVisible(false)
+        setPressed(false)
     }
 
     const handleClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -97,21 +107,35 @@ export default function NextSlideArea({
 
     return (
         <div
+            ref={areaRef}
             className={`${className} slide-next-area`}
             onClick={handleClick}
             onPointerEnter={showCursor}
             onPointerLeave={hideCursor}
             onPointerMove={positionCursor}
+            onPointerDown={(event) => { if (event.pointerType === "mouse") setPressed(true) }}
+            onPointerUp={() => setPressed(false)}
+            onPointerCancel={() => setPressed(false)}
         >
             {children}
-            <span className="slide-next-cursor" ref={cursorRef} aria-hidden="true">
+            <div className="slide-next-cursor" ref={cursorRef} aria-hidden="true">
+                {visible && (
+                    <motion.div
+                        className="slide-next-cursor__glass"
+                        initial={{ scale: 1 }}
+                        animate={reduceMotion ? { scale: 1 } : pressed ? { scaleX: 0.96, scaleY: 0.94 } : { scaleX: 1.02, scaleY: 1.03 }}
+                        transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                    >
+                        <LiquidNavGlass active={-1} variant="action" interactionTarget={areaRef} />
+                    </motion.div>
+                )}
                 <span className="slide-next-cursor__label slide-next-cursor__label--previous">
             <span className="slide-next-cursor__arrow">‹</span> Back
                 </span>
                 <span className="slide-next-cursor__label slide-next-cursor__label--next">
                     Next <span className="slide-next-cursor__arrow">›</span>
                 </span>
-            </span>
+            </div>
         </div>
     )
 }

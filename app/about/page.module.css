@@ -1,0 +1,20 @@
+.stack {
+    position: relative;
+    isolation: isolate;
+}
+
+.page {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    padding: clamp(100px, 15vh, 180px) 7.5% clamp(32px, 4vw, 64px);
+    background: #f9f4eb;
+}
+
+.page :global(.about-panel__intro) {
+    margin-bottom: clamp(80px, 11vw, 160px);
+}
+
+@media (max-width: 640px) {
+    .page { padding: 76px 6% 32px; }
+}

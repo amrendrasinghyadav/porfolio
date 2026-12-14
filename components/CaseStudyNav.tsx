@@ -2,12 +2,14 @@
 
 import {
     useCallback,
+    useContext,
     useEffect,
     useLayoutEffect,
     useRef,
     useState,
     type MouseEvent,
 } from "react"
+import { CaseStudyActiveContext } from "@/components/CaseStudyRail"
 
 export type CaseStudySection = {
     id: string
@@ -20,6 +22,10 @@ type CaseStudyNavProps = {
 
 export default function CaseStudyNav({ sections }: CaseStudyNavProps) {
     const [activeId, setActiveId] = useState("")
+    const setGlassActive = useContext(CaseStudyActiveContext)
+    useEffect(() => {
+        setGlassActive?.(sections.findIndex((section) => section.id === activeId))
+    }, [activeId, sections, setGlassActive])
     const [jumpTargetId, setJumpTargetId] = useState<string | null>(null)
     const frame = useRef<number | null>(null)
 
@@ -136,7 +142,7 @@ export default function CaseStudyNav({ sections }: CaseStudyNavProps) {
             data-is-jumping={jumpTargetId ? "true" : undefined}
         >
             <ul className="case-study-nav__list">
-                {sections.map((section) => {
+                {sections.map((section, index) => {
                     const active = activeId === section.id
 
                     return (
@@ -146,6 +152,7 @@ export default function CaseStudyNav({ sections }: CaseStudyNavProps) {
                                     active ? " is-active" : ""
                                 }`}
                                 type="button"
+                                data-liquid-index={index}
                                 aria-current={active ? "location" : undefined}
                                 onClick={(event) =>
                                     handleClick(event, section.id)

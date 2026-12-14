@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+  <style>
+    :root { --hero-texture: #d9d0c2; }
+    stop { stop-color: var(--hero-texture); }
+    .contour { stroke: var(--hero-texture); }
+  </style>
+  <defs>
+    <radialGradient id="shade" cx=".85" cy=".78" r=".69">
+      <stop stop-opacity=".14"/>
+      <stop offset="1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-opacity="0"/>
+      <stop offset=".53" stop-opacity=".09"/>
+      <stop offset="1" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="diffuse"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <path fill="url(#shade)" d="M0 0h1440v900H0z"/>
+  <path filter="url(#diffuse)" fill="url(#fold)" d="M0 485C270 515 448 782 759 763c271-17 437-169 681-191v116c-285 21-450 149-694 147C440 832 230 556 0 554Z"/>
+  <path class="contour" fill="none" stroke-opacity=".19" stroke-width="1.4" d="M0 467c273 24 475 282 749 275 280-7 448-183 691-189M0 569c252 19 449 291 755 289 247-2 469-156 685-156"/>
+</svg>

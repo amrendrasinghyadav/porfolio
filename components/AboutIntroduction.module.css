@@ -1,0 +1,95 @@
+.introduction {
+    margin: 0;
+    color: #0021cc;
+    font-family: var(--font-primary);
+    font-size: clamp(2rem, 4.3vw, 4.4rem);
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: -0.045em;
+}
+
+.flap, .terminal {
+    display: inline-block;
+    vertical-align: 0.25em;
+    border: 0;
+    color: #f9f4eb;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.flap:focus-visible, .terminal:focus-visible {
+    outline: 2px solid #0021cc;
+    outline-offset: 4px;
+}
+.flap {
+    padding: 0.275em 0.25em;
+    border-radius: 10px;
+    background: #191919;
+    box-shadow: 0 0.18em 0.5em rgba(0, 0, 0, 0.18);
+    font: 400 0.425em/1.35 var(--font-mono);
+    letter-spacing: 0;
+}
+.flapCells { display: flex; gap: 0.035em; }
+.cell {
+    position: relative;
+    display: block;
+    width: 0.67em;
+    overflow: hidden;
+    text-align: center;
+    background: #363636;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px #474747, inset 0 1px rgba(255, 255, 255, 0.08);
+}
+.cell::after {
+    position: absolute;
+    z-index: 0;
+    inset: 50% 0 auto;
+    border-top: 1px solid rgba(0, 0, 0, 0.5);
+    box-shadow: 0 1px rgba(255, 255, 255, 0.08);
+    content: "";
+}
+.cell > span:first-child {
+    position: relative;
+    z-index: 1;
+}
+.flippingCell {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: block;
+    background: #363636;
+    box-shadow: inset 0 0 0 1px #474747;
+    transform-origin: center;
+    animation: flip 420ms ease-in forwards;
+    backface-visibility: hidden;
+}
+@keyframes flip {
+    0% { transform: rotateX(0); filter: brightness(1); }
+    50% { transform: rotateX(-90deg); filter: brightness(0.6); }
+    100% { transform: rotateX(-90deg); opacity: 0; }
+}
+.terminal {
+    width: 24ch;
+    padding: 0.325em 0.55em;
+    border-radius: 10px;
+    background: #080808;
+    box-shadow: inset 0 0 0 1px #292929, 0 0.18em 0.5em rgba(0, 0, 0, 0.18);
+    font: 400 0.425em/1.25 var(--font-mono);
+    letter-spacing: -0.06em;
+    text-align: left;
+}
+.terminal::before {
+    content: ">/";
+    margin-right: 0.2em;
+    color: #858585;
+    font-size: 0.7em;
+}
+.cursor { opacity: 1; }
+.cursor[data-typing="true"] { animation: blink 700ms step-end infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (max-width: 640px) {
+    .introduction { font-size: clamp(1.8rem, 7.3vw, 2.8rem); line-height: 1.5; }
+    .flap, .terminal { font-size: 0.48em; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .flippingCell, .cursor { animation: none !important; }
+}

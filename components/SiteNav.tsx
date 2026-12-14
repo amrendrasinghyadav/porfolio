@@ -4,8 +4,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState, type MouseEvent } from "react"
 import { IconArrowUpRight } from "@tabler/icons-react"
-import AboutPanelContent from "@/components/AboutPanelContent"
 import RandomLetterSwap from "@/components/RandomLetterSwap"
+import LiquidNavGlass from "@/components/LiquidNavGlass"
 
 // Résumé opens in a new tab.
 const RESUME_URL =
@@ -15,38 +15,24 @@ type NavLink = {
     href: string
     label: string
     external?: boolean
-    about?: boolean
     work?: boolean
 }
 
 const DEFAULT_LINKS: readonly NavLink[] = [
     { href: "/#selected-work", label: "Work", work: true },
     { href: "/playground", label: "Playground" },
-    { href: "/#about", label: "About", about: true },
+    { href: "/about", label: "About" },
     { href: RESUME_URL, label: "Resume", external: true },
 ]
 
 export default function SiteNav() {
     const pathname = usePathname()
     const [open, setOpen] = useState(false)
-    const [aboutOpen, setAboutOpen] = useState(false)
     const [hidden, setHidden] = useState(false)
+    const [overFooter, setOverFooter] = useState(false)
+    const [workActive, setWorkActive] = useState(false)
     const close = () => {
         setOpen(false)
-        setAboutOpen(false)
-    }
-
-    const closeAbout = () => {
-        setAboutOpen(false)
-        if (window.location.hash === "#about") {
-            window.history.replaceState(null, "", pathname || "/")
-        }
-    }
-
-    const openAbout = () => {
-        setOpen(false)
-        setAboutOpen(true)
-        window.history.replaceState(null, "", "/#about")
     }
 
     const openWork = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -61,72 +47,9 @@ export default function SiteNav() {
     }
 
     useEffect(() => {
-        const syncAboutHash = () => {
-            if (window.location.hash !== "#about") {
-                setAboutOpen(false)
-                return
-            }
-
-            setOpen(false)
-            setAboutOpen(true)
-        }
-
-        syncAboutHash()
-        window.addEventListener("hashchange", syncAboutHash)
-        return () => window.removeEventListener("hashchange", syncAboutHash)
-    }, [pathname])
-
-    useEffect(() => {
-        if (!aboutOpen) return
-
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return
-
-            setAboutOpen(false)
-            if (window.location.hash === "#about") {
-                window.history.replaceState(null, "", pathname || "/")
-            }
-        }
-
-        const handleOutsideClick = (event: PointerEvent) => {
-            if (!(event.target instanceof Node)) return
-
-            if (
-                event.target instanceof Element &&
-                event.target.closest('[aria-controls="about-panel"]')
-            ) {
-                return
-            }
-
-            const panel = document.getElementById("about-panel")
-            if (panel?.contains(event.target)) return
-
-            setAboutOpen(false)
-            if (window.location.hash === "#about") {
-                window.history.replaceState(null, "", pathname || "/")
-            }
-        }
-
-        const handleScroll = () => {
-            setAboutOpen(false)
-            if (window.location.hash === "#about") {
-                window.history.replaceState(null, "", pathname || "/")
-            }
-        }
-
-        window.addEventListener("keydown", handleEscape)
-        window.addEventListener("scroll", handleScroll, { passive: true })
-        document.addEventListener("pointerdown", handleOutsideClick)
-        return () => {
-            window.removeEventListener("keydown", handleEscape)
-            window.removeEventListener("scroll", handleScroll)
-            document.removeEventListener("pointerdown", handleOutsideClick)
-        }
-    }, [aboutOpen, pathname])
-
-    useEffect(() => {
         const selectedWork = document.getElementById("selected-work")
         const testimonials = document.getElementById("testimonials")
+        const contentPanel = document.querySelector(pathname === "/about" ? "[data-about-content]" : ".work-content-panel")
         let frame = 0
 
         const update = () => {
@@ -147,9 +70,13 @@ export default function SiteNav() {
                 240,
                 window.innerHeight * 0.35,
             )
-            const shouldHide = selectedWorkTop <= 96
+            const isFooterRevealing = (pathname === "/" || pathname === "/about") && contentPanel !== null &&
+                contentPanel.getBoundingClientRect().bottom < window.innerHeight
+            const shouldHide = selectedWorkTop <= 96 && !isFooterRevealing
+            setOverFooter(isFooterRevealing)
             const isInWork = selectedWorkTop <= 1
             const isInTestimonials = testimonialsTop <= sectionActivationLine
+            setWorkActive(isInWork && !isInTestimonials)
 
             setHidden(shouldHide)
             if (shouldHide) setOpen(false)
@@ -157,7 +84,6 @@ export default function SiteNav() {
             const isWorkLanding = pathname === "/" || pathname === "/work"
             if (
                 isWorkLanding &&
-                !aboutOpen &&
                 window.location.hash !== "#about"
             ) {
                 const activeHash = isInTestimonials
@@ -183,7 +109,7 @@ export default function SiteNav() {
 
         requestUpdate()
 
-        if (selectedWork || testimonials) {
+        if (selectedWork || testimonials || contentPanel) {
             window.addEventListener("scroll", requestUpdate, {
                 passive: true,
             })
@@ -195,10 +121,11 @@ export default function SiteNav() {
             window.removeEventListener("scroll", requestUpdate)
             window.removeEventListener("resize", requestUpdate)
         }
-    }, [aboutOpen, pathname])
+    }, [pathname])
 
     const isProjectPage = pathname.startsWith("/work/")
     const links = DEFAULT_LINKS
+    const active = pathname === "/about" ? 2 : pathname === "/playground" ? 1 : pathname === "/work" || (pathname === "/" && workActive) ? 0 : -1
 
     if (isProjectPage) return null
 
@@ -206,13 +133,10 @@ export default function SiteNav() {
         <header
             className="site-header"
             data-hidden={hidden}
+            data-on-footer={overFooter}
             aria-hidden={hidden}
         >
-            <div
-                className="nav-bar"
-                data-open={open}
-                data-about-open={aboutOpen}
-            >
+            <LiquidNavGlass active={active} paused={hidden} open={open}>
                 <Link
                     className="nav-bar__logo"
                     href="/"
@@ -253,7 +177,6 @@ export default function SiteNav() {
                     aria-expanded={open}
                     aria-label={open ? "Close menu" : "Open menu"}
                     onClick={() => {
-                        setAboutOpen(false)
                         setOpen((v) => !v)
                     }}
                 >
@@ -265,36 +188,7 @@ export default function SiteNav() {
                     <nav className="nav-bar__nav" aria-label="Primary">
                         <ul className="nav-bar__links">
                             {links.map(
-                                ({ href, label, external, about, work }) => {
-                                    if (about) {
-                                        return (
-                                            <li key={label}>
-                                                <Link
-                                                    href={href}
-                                                    aria-expanded={aboutOpen}
-                                                    aria-controls="about-panel"
-                                                    onClick={(event) => {
-                                                        setOpen(false)
-                                                        if (pathname === "/") {
-                                                            event.preventDefault()
-                                                            if (aboutOpen) {
-                                                                closeAbout()
-                                                            } else {
-                                                                openAbout()
-                                                            }
-                                                        }
-                                                    }}
-                                                >
-                                                    <RandomLetterSwap
-                                                        label={label}
-                                                        mode="pingpong"
-                                                        staggerDuration={0.035}
-                                                    />
-                                                </Link>
-                                            </li>
-                                        )
-                                    }
-
+                                ({ href, label, external, work }, index) => {
                                 return (
                                     <li key={label}>
                                         {external ? (
@@ -314,6 +208,8 @@ export default function SiteNav() {
                                         ) : (
                                             <Link
                                                 href={href}
+                                                data-liquid-index={index}
+                                                aria-current={index === active ? "page" : undefined}
                                                 onClick={
                                                     work ? openWork : close
                                                 }
@@ -332,20 +228,7 @@ export default function SiteNav() {
                         </ul>
                     </nav>
                 </div>
-
-                {aboutOpen ? (
-                    <section
-                        id="about-panel"
-                        className="about-panel"
-                        aria-labelledby="about-panel-title"
-                    >
-                        <AboutPanelContent
-                            titleId="about-panel-title"
-                            onClose={closeAbout}
-                        />
-                    </section>
-                ) : null}
-            </div>
+            </LiquidNavGlass>
         </header>
     )
 }

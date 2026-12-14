@@ -1,0 +1,136 @@
+.footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 0;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    min-block-size: max(640px, 100svh);
+    overflow: clip;
+    background: var(--color-text-primary);
+    color: var(--color-background);
+    font-family: var(--font-primary);
+}
+
+.composition {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+}
+
+.photograph,
+.wordmark {
+    grid-area: 1 / 1;
+}
+
+.photograph {
+    display: block;
+    inline-size: min(max(20vw, 180px), 30svh);
+    aspect-ratio: 941 / 1672;
+}
+
+.wordmark {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    color: inherit;
+    font-family: var(--font-primary);
+    font-size: clamp(3rem, 11.2vw, 15rem);
+    font-weight: var(--weight-regular);
+    line-height: 1;
+    letter-spacing: 0.015em;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.supporting {
+    position: absolute;
+    bottom: clamp(24px, 2.2vw, 32px);
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    color: inherit;
+    font: var(--weight-regular) clamp(14px, 1vw, 16px) / 1.35 var(--font-primary);
+}
+
+.supporting a,
+.supporting button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.supporting a:hover,
+.supporting button:hover {
+    text-decoration: underline;
+}
+
+.supporting a:focus-visible,
+.supporting button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+.left {
+    left: clamp(24px, 2.2vw, 32px);
+    align-items: flex-start;
+    text-align: left;
+}
+
+.right {
+    right: clamp(24px, 2.2vw, 32px);
+    align-items: flex-end;
+    text-align: right;
+}
+
+.right a,
+.right button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+}
+
+.right svg {
+    inline-size: 1em;
+    block-size: 1em;
+    flex: none;
+}
+
+@media (min-width: 601px) and (max-width: 900px) {
+    .wordmark {
+        font-size: clamp(80px, calc(6.95vw + 38px), 101px);
+    }
+}
+
+@media (max-width: 600px) {
+    .footer {
+        min-block-size: max(620px, 100svh);
+    }
+
+    .photograph {
+        inline-size: min(50vw, 190px, 34svh);
+    }
+
+    .wordmark {
+        font-size: clamp(2.4rem, 14vw, 5rem);
+    }
+
+    .supporting {
+        bottom: 20px;
+        font-size: 12px;
+    }
+
+    .left {
+        left: 18px;
+    }
+
+    .right {
+        right: 18px;
+    }
+}

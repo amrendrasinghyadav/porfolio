@@ -4,12 +4,14 @@ type ProjectCardMediaProps = {
     images: readonly [string, string, string, string]
     client: string
     title: string
+    snapshot?: boolean
 }
 
 export default function ProjectCardMedia({
     images,
     client,
     title,
+    snapshot = false,
 }: ProjectCardMediaProps) {
     const [leftImage, middleImage, sceneImage, rightImage] = images
     const hasLongTitle = title.length > 28
@@ -39,7 +41,7 @@ export default function ProjectCardMedia({
             </span>
 
             <span className="scene-art project-scene" aria-hidden="true">
-                {sceneVideo ? (
+                {sceneVideo && !snapshot ? (
                     <video
                         src={sceneVideo}
                         autoPlay
@@ -53,6 +55,7 @@ export default function ProjectCardMedia({
                         src={sceneImage}
                         alt=""
                         fill
+                        unoptimized={snapshot}
                         sizes="(max-width: 768px) calc(100vw - 40px), 420px"
                     />
                 )}

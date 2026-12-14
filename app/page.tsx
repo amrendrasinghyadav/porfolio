@@ -1,2 +1,5 @@
-// The landing route shares the same static hero and project grid as /work.
-export { default } from "./work/page"
+import WorkLanding from "./work/WorkLanding"
+
+export default function HomePage() {
+    return <WorkLanding homepage />
+}

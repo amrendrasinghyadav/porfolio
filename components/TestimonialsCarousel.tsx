@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { useCallback, useEffect, useRef, useState } from "react"
 
-const TESTIMONIALS = [
+export const TESTIMONIALS = [
     {
         quote: "I had the pleasure of working with Amrendra at Accolade, where he joined as an early-career product designer while still finishing at the National Institute of Design, and immediately punched above his experience. Barely three months in, our design lead recognized him publicly for taking real ownership: understanding the use cases deeply, asking the right questions, and volunteering well beyond his scope. He owned an internal portal end to end and helped shape our call-center designs. Amrendra has the curiosity and grit that make a designer great over time, and I recommend him wholeheartedly to any team investing in design talent.",
         name: "Galen Simmons",

@@ -1,0 +1,46 @@
+import Image from "next/image"
+import GlassBubble from "./GlassBubble"
+import styles from "./HeroSection.module.css"
+
+const sceneId = "portfolio-hero"
+
+function TextRun({ children, italic = false }: { children: string; italic?: boolean }) {
+    const Text = italic ? "em" : "span"
+
+    return (
+        <span className={styles.run} data-glass-text>
+            <Text className={italic ? styles.italic : undefined}>{children}</Text>
+            <span className={styles.baseline} aria-hidden="true" />
+        </span>
+    )
+}
+
+export default function HeroSection() {
+    return (
+        <section id={sceneId} className={`work-hero ${styles.hero}`} aria-labelledby="portfolio-headline">
+            <Image
+                className={styles.texture}
+                data-glass-background
+                src="/hero/frosted-surface.svg"
+                alt=""
+                fill
+                unoptimized
+                aria-hidden="true"
+            />
+            <div className={styles.tracking} data-glass-track>
+                <h1 id="portfolio-headline" className={styles.headline}>
+                    <TextRun>I DESIGN</TextRun>{" "}
+                    <br className={styles.mobileBreak} />
+                    <TextRun>THINGS</TextRun>{" "}
+                    <br className={styles.desktopBreak} />
+                    <TextRun italic>that</TextRun>{" "}
+                    <br className={styles.mobileBreak} />
+                    <TextRun>FEEL SIMPLE</TextRun>{" "}
+                    <br />
+                    <TextRun>AND TIMELESS.</TextRun>
+                </h1>
+            </div>
+            <GlassBubble sceneId={sceneId} />
+        </section>
+    )
+}
