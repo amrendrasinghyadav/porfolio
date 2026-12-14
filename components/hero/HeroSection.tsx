@@ -15,10 +15,10 @@ function TextRun({ children, italic = false }: { children: string; italic?: bool
     )
 }
 
-export default function HeroSection() {
+export default function HeroSection({ showTexture = true }: { showTexture?: boolean }) {
     return (
         <section id={sceneId} className={`work-hero ${styles.hero}`} aria-labelledby="portfolio-headline">
-            <Image
+            {showTexture && <Image
                 className={styles.texture}
                 data-glass-background
                 src="/hero/frosted-surface.svg"
@@ -26,7 +26,7 @@ export default function HeroSection() {
                 fill
                 unoptimized
                 aria-hidden="true"
-            />
+            />}
             <div className={styles.tracking} data-glass-track>
                 <h1 id="portfolio-headline" className={styles.headline}>
                     <TextRun>I DESIGN</TextRun>{" "}
