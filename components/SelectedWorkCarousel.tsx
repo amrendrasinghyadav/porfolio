@@ -8,7 +8,8 @@ import gsap from "gsap"
 import * as THREE from "three"
 import { PROJECTS } from "../app/work/projects"
 import { buildFolderAtlas, THUMBNAILS } from "./viscose/buildFolderAtlas"
-import { createTag, TAG_HEIGHT, TAG_WIDTH } from "./viscose/tag"
+import { RippleButtonShader } from "./ui/ripple-button-shader"
+import { RIPPLE_SURFACE } from "./viscose/rippleSurface"
 import { fragmentShader, MAX_LINKS, MAX_PLANES, vertexShader } from "./viscose/planeShaders"
 import { createSplitText } from "./viscose/splitText"
 import { clamp01, easeInOutCubic, easeOutCubic, signedOffset, smoothstep, TAU } from "./viscose/utils"
@@ -58,6 +59,10 @@ const BROWSE_ANGLE = [0, TAU - 3 * BROWSE_STEP, -BROWSE_STEP, TAU - 2 * BROWSE_S
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 let introEntered = false
 const RETURN_POSITION_KEY = "selectedWorkReturnPosition"
+const TAG_WIDTH = 104
+const TAG_HEIGHT = 38
+const WHEEL_GESTURE_GAP_MS = 180
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", " "])
 
 function savePosition(stage: HTMLElement | null) {
     const section = stage?.closest<HTMLElement>(".selected-work")
@@ -73,6 +78,9 @@ export default function SelectedWorkCarousel() {
     const stageRef = useRef<HTMLDivElement>(null)
     const canvasRef = useRef<HTMLDivElement>(null)
     const cardsRef = useRef<Array<HTMLLIElement | null>>([])
+    const tagRef = useRef<HTMLButtonElement>(null)
+    const hoveredProjectRef = useRef(-1)
+    const scrollLockedRef = useRef(false)
     const [active, setActive] = useState(0)
 
     useEffect(() => {
@@ -101,11 +109,13 @@ export default function SelectedWorkCarousel() {
         let timeline: gsap.core.Timeline | null = null
         let sectionTween: gsap.core.Tween | null = null
         let transition: "hero" | "transitioning" | "intro" | "browsing" = "hero"
-        let transitionCancelled = false
-        let momentumUntil = 0
+        let lockedScrollY = 0
+        let lastSuppressedWheel = -Infinity
+        let discardWheelGesture = false
+        let discardTouchGesture = false
+        const heldScrollKeys = new Set<string>()
         let touchStartY: number | null = null
         let touchStartX = 0
-        let touchReverse = 0
         let wheelDistance = 0
         let lastWheel = 0
         let renderer: THREE.WebGLRenderer | null = null
@@ -121,6 +131,18 @@ export default function SelectedWorkCarousel() {
         let hoveredProject = -1
         const pointer = { x: 0, y: 0, inside: false, seeded: false }
         const hover = { x: 0, y: 0, leanX: 0, leanY: 0, amount: 0 }
+
+        const lockScroll = () => {
+            if (scrollLockedRef.current) return
+            lockedScrollY = window.scrollY
+            scrollLockedRef.current = true
+        }
+
+        const unlockScroll = () => {
+            if (!scrollLockedRef.current) return
+            scrollLockedRef.current = false
+            discardWheelGesture = performance.now() - lastSuppressedWheel < WHEEL_GESTURE_GAP_MS
+        }
 
         const setPhase = (next: PhaseValue) => {
             phase = next
@@ -211,6 +233,7 @@ export default function SelectedWorkCarousel() {
         }
 
         const fallback = () => {
+            unlockScroll()
             setPhase(Phase.FALLBACK)
             readTarget()
             visual = target
@@ -309,7 +332,15 @@ export default function SelectedWorkCarousel() {
             uniforms.uBandBottom.value = rect.height * CAROUSEL.bottomBand
             const tagX = clamp(hover.x + 14, -rect.width / 2 + TAG_WIDTH / 2, rect.width / 2 - TAG_WIDTH / 2)
             const tagY = clamp(hover.y - 20, -rect.height / 2 + TAG_HEIGHT / 2, rect.height / 2 - TAG_HEIGHT / 2)
-            uniforms.uTag.value.set(tagX, tagY, hover.amount, hover.amount)
+            // The official component replaces the tag drawn by the carousel shader.
+            uniforms.uTag.value.set(tagX, tagY, 0, 0)
+            if (tagRef.current) {
+                const tag = tagRef.current
+                tag.style.left = `${rect.width / 2 + tagX - TAG_WIDTH / 2}px`
+                tag.style.top = `${rect.height / 2 - tagY - TAG_HEIGHT / 2}px`
+                tag.style.opacity = String(hover.amount)
+                tag.style.transform = `scale(${hover.amount})`
+            }
 
             // The original signed-distance-field bridges are only part of the
             // unfurl. They dissolve before the interactive browsing state.
@@ -378,6 +409,7 @@ export default function SelectedWorkCarousel() {
             const stageBounds = stage.getBoundingClientRect()
             const previousHover = hoveredProject
             hoveredProject = pointer.inside ? hitProject(pointer.x, pointer.y) : -1
+            hoveredProjectRef.current = hoveredProject
             const inside = hoveredProject >= 0
             stage.style.cursor = inside ? "pointer" : ""
             const chase = 1 - Math.exp(-dt * 10)
@@ -417,7 +449,21 @@ export default function SelectedWorkCarousel() {
             }
             schedule()
         }
-        const onPointerLeave = () => { pointer.inside = false; schedule() }
+        const onPointerLeave = () => {
+            pointer.inside = false
+            tagRef.current?.dispatchEvent(new PointerEvent("pointerleave"))
+            schedule()
+        }
+        // The cursor-following pill is offset from the pointer, so pass card
+        // presses to the actual button without changing the card's hit area.
+        const onPointerDown = (event: PointerEvent) => {
+            if (event.button !== 0 || (event.target as Element).closest("a, button") || hitProject(event.clientX, event.clientY) < 0) return
+            tagRef.current?.dispatchEvent(new PointerEvent("pointerdown", {
+                bubbles: true, isPrimary: event.isPrimary, pointerType: event.pointerType,
+                button: event.button, clientX: event.clientX, clientY: event.clientY,
+            }))
+        }
+        const onPointerCancel = () => tagRef.current?.dispatchEvent(new PointerEvent("pointercancel"))
         const onClick = (event: MouseEvent) => {
             if (event.button !== 0 && event.button !== 1) return
             if (event.defaultPrevented || (event.target as Element).closest("a, button")) return
@@ -429,19 +475,27 @@ export default function SelectedWorkCarousel() {
                 window.open(link.href, "_blank", "noopener,noreferrer")
                 return
             }
-            savePosition(stage)
-            router.push(link.getAttribute("href")!)
+            hoveredProjectRef.current = project
+            tagRef.current?.dispatchEvent(new MouseEvent("click", {
+                bubbles: true, detail: event.detail, button: event.button,
+                clientX: event.clientX, clientY: event.clientY,
+            }))
         }
         stage.addEventListener("pointermove", onPointerMove)
         stage.addEventListener("pointerleave", onPointerLeave)
+        stage.addEventListener("pointerdown", onPointerDown)
+        stage.addEventListener("pointercancel", onPointerCancel)
         stage.addEventListener("click", onClick)
         stage.addEventListener("auxclick", onClick)
 
         const buildTimeline = () => {
-            timeline = gsap.timeline({ paused: true, onUpdate: schedule, onComplete: () => {
+            timeline = gsap.timeline({ paused: true, onUpdate: schedule, onInterrupt: unlockScroll, onComplete: () => {
                 setPhase(Phase.BROWSING)
-                readTarget()
-                visual = 0
+                target = visual = previousTarget = 0
+                lastInput = performance.now()
+                showDOM(1)
+                render(performance.now())
+                unlockScroll()
                 schedule()
             } })
             timeline.fromTo(state, { progress: 0, launch: 0, spread: 0, spin: 0, shift: 0, opacity: 0 }, { progress: 1, duration: 0.85, ease: "power2.out" }, 0)
@@ -475,6 +529,7 @@ export default function SelectedWorkCarousel() {
                 schedule()
                 return
             }
+            lockScroll()
             setPhase(Phase.INTRO)
             timeline?.play()
             schedule()
@@ -485,14 +540,8 @@ export default function SelectedWorkCarousel() {
             return rect.top <= 1 && rect.bottom >= Math.min(window.innerHeight, rect.height) - 1
         }
 
-        const cancelTransition = () => {
-            sectionTween?.kill()
-            sectionTween = null
-            transition = "hero"
-            transitionCancelled = true
-        }
         const beginTransition = () => {
-            if (introSeen || entered || transition !== "hero" || transitionCancelled) return false
+            if (introSeen || entered || transition !== "hero") return false
             const destination = sectionStart()
             if (window.scrollY >= destination - 2 || window.location.hash) return false
             transition = "transitioning"
@@ -502,14 +551,18 @@ export default function SelectedWorkCarousel() {
                 onScroll()
                 return true
             }
+            lockScroll()
             const scroll = { y: window.scrollY }
             sectionTween = gsap.to(scroll, {
                 y: destination, duration: 0.8, ease: "power2.inOut",
-                onUpdate: () => window.scrollTo({ top: scroll.y, behavior: "instant" }),
+                onUpdate: () => {
+                    lockedScrollY = scroll.y
+                    window.scrollTo({ top: scroll.y, behavior: "instant" })
+                },
+                onInterrupt: unlockScroll,
                 onComplete: () => {
                     sectionTween = null
                     transition = "hero"
-                    momentumUntil = performance.now() + 300
                     onScroll()
                 },
             })
@@ -517,58 +570,85 @@ export default function SelectedWorkCarousel() {
         }
 
         const onWheel = (event: WheelEvent) => {
-            if (transition === "transitioning") {
-                if (event.deltaY < -4) cancelTransition()
-                else if (event.cancelable) event.preventDefault()
-                return
-            }
-            if (performance.now() < momentumUntil && event.deltaY > 0) {
+            if (event.ctrlKey) return
+            const now = performance.now()
+            if (scrollLockedRef.current) {
+                lastSuppressedWheel = now
                 if (event.cancelable) event.preventDefault()
                 return
             }
+            if (discardWheelGesture) {
+                const continuing = now - lastSuppressedWheel < WHEEL_GESTURE_GAP_MS
+                discardWheelGesture = false
+                if (continuing) {
+                    lastSuppressedWheel = now
+                    discardWheelGesture = true
+                    if (event.cancelable) event.preventDefault()
+                    return
+                }
+            }
             if (event.deltaY <= 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) { wheelDistance = 0; return }
-            const now = performance.now()
             if (now - lastWheel > 300) wheelDistance = 0
             lastWheel = now
             wheelDistance += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1)
             if (wheelDistance >= 8 && beginTransition()) {
                 wheelDistance = 0
+                if (scrollLockedRef.current) lastSuppressedWheel = now
                 if (event.cancelable) event.preventDefault()
             }
         }
         const onTouchStart = (event: TouchEvent) => {
+            if (scrollLockedRef.current) discardTouchGesture = true
             if (event.touches.length !== 1) return
             touchStartY = event.touches[0].clientY
             touchStartX = event.touches[0].clientX
-            touchReverse = 0
         }
         const onTouchMove = (event: TouchEvent) => {
+            if (scrollLockedRef.current || discardTouchGesture) {
+                discardTouchGesture = true
+                if (event.cancelable) event.preventDefault()
+                return
+            }
             if (touchStartY === null || event.touches.length !== 1) return
             const dy = touchStartY - event.touches[0].clientY
             const dx = touchStartX - event.touches[0].clientX
-            if (transition === "transitioning") {
-                touchReverse = dy < 0 ? touchReverse - dy : 0
-                if (touchReverse > 12) { cancelTransition(); touchStartY = null }
-                else {
-                    if (event.cancelable) event.preventDefault()
-                    touchStartY = event.touches[0].clientY
-                }
-            } else if (dy > 12 && Math.abs(dy) > Math.abs(dx) && beginTransition()) {
+            if (dy > 12 && Math.abs(dy) > Math.abs(dx) && beginTransition()) {
+                if (scrollLockedRef.current) discardTouchGesture = true
                 if (event.cancelable) event.preventDefault()
                 touchStartY = event.touches[0].clientY
             }
         }
-        const onTouchEnd = () => { touchStartY = null }
+        const onTouchEnd = (event: TouchEvent) => {
+            if (event.touches.length) return
+            touchStartY = null
+            discardTouchGesture = false
+        }
         const onKeyDown = (event: KeyboardEvent) => {
-            if (transition === "transitioning" && (event.key === "ArrowUp" || event.key === "PageUp")) { cancelTransition(); return }
-            if (transition === "transitioning" && (event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ")) { event.preventDefault(); return }
+            if (SCROLL_KEYS.has(event.key) && (scrollLockedRef.current || heldScrollKeys.has(event.key))) {
+                heldScrollKeys.add(event.key)
+                event.preventDefault()
+                return
+            }
             if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
             const target = event.target as HTMLElement | null
             if (target?.closest("a, button, input, textarea, select, [contenteditable='true']")) return
-            if ((event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ") && beginTransition()) event.preventDefault()
+            if ((event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ") && beginTransition()) {
+                if (scrollLockedRef.current) heldScrollKeys.add(event.key)
+                event.preventDefault()
+            }
+        }
+        const onKeyUp = (event: KeyboardEvent) => { heldScrollKeys.delete(event.key) }
+        const onBlur = () => {
+            heldScrollKeys.clear()
+            touchStartY = null
+            discardTouchGesture = false
         }
 
         const onScroll = () => {
+            if (scrollLockedRef.current && transition !== "transitioning" && Math.abs(window.scrollY - lockedScrollY) > 1) {
+                window.scrollTo({ top: lockedScrollY, behavior: "instant" })
+                return
+            }
             if (contentPanel) {
                 const top = contentPanel.getBoundingClientRect().top
                 const reveal = top <= 0 ? "covered" : window.scrollY > 0 && top < window.innerHeight ? "entering" : "waiting"
@@ -583,6 +663,13 @@ export default function SelectedWorkCarousel() {
                 readTarget()
                 schedule()
             }
+        }
+        const onResize = () => {
+            if (scrollLockedRef.current && phase === Phase.INTRO) {
+                lockedScrollY = sectionStart()
+                window.scrollTo({ top: lockedScrollY, behavior: "instant" })
+            }
+            onScroll()
         }
         const observer = new IntersectionObserver(([entry]) => {
             visible = entry.isIntersecting
@@ -608,8 +695,10 @@ export default function SelectedWorkCarousel() {
         window.addEventListener("touchend", onTouchEnd, { passive: true })
         window.addEventListener("touchcancel", onTouchEnd, { passive: true })
         window.addEventListener("keydown", onKeyDown)
+        window.addEventListener("keyup", onKeyUp)
+        window.addEventListener("blur", onBlur)
         window.addEventListener("resize", schedule)
-        window.addEventListener("resize", onScroll)
+        window.addEventListener("resize", onResize)
         const onVisibilityChange = () => {
             if (document.visibilityState !== "visible") atlas?.setVisible([])
             else schedule()
@@ -638,7 +727,8 @@ export default function SelectedWorkCarousel() {
                 if (disposed) { atlas.dispose(); return }
                 const atlasCanvas = atlas.texture.image as HTMLCanvasElement
                 atlasPixels = atlasCanvas.getContext("2d")?.getImageData(0, 0, atlasCanvas.width, atlasCanvas.height) ?? null
-                tagTexture = createTag()
+                tagTexture = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1)
+                tagTexture.needsUpdate = true
                 uniforms = {
                     uResolution: { value: new THREE.Vector2(1, 1) },
                     uSize: { value: new THREE.Vector2(100, 80) },
@@ -721,10 +811,13 @@ export default function SelectedWorkCarousel() {
             disposed = true
             timeline?.kill()
             sectionTween?.kill()
+            unlockScroll()
             cancelAnimationFrame(frame)
             observer.disconnect()
             stage.removeEventListener("pointermove", onPointerMove)
             stage.removeEventListener("pointerleave", onPointerLeave)
+            stage.removeEventListener("pointerdown", onPointerDown)
+            stage.removeEventListener("pointercancel", onPointerCancel)
             stage.removeEventListener("click", onClick)
             stage.removeEventListener("auxclick", onClick)
             window.removeEventListener("scroll", onScroll)
@@ -734,8 +827,10 @@ export default function SelectedWorkCarousel() {
             window.removeEventListener("touchend", onTouchEnd)
             window.removeEventListener("touchcancel", onTouchEnd)
             window.removeEventListener("keydown", onKeyDown)
+            window.removeEventListener("keyup", onKeyUp)
+            window.removeEventListener("blur", onBlur)
             window.removeEventListener("resize", schedule)
-            window.removeEventListener("resize", onScroll)
+            window.removeEventListener("resize", onResize)
             document.removeEventListener("visibilitychange", onVisibilityChange)
             if (resizeListener) window.removeEventListener("resize", resizeListener)
             reduced.removeEventListener("change", schedule)
@@ -751,6 +846,7 @@ export default function SelectedWorkCarousel() {
     }, [router])
 
     const goTo = (index: number) => {
+        if (scrollLockedRef.current) return
         const section = stageRef.current?.closest<HTMLElement>(".selected-work")
         const stage = stageRef.current
         if (!section || !stage) return
@@ -766,6 +862,28 @@ export default function SelectedWorkCarousel() {
     return (
         <div ref={stageRef} className={styles.stage} data-phase="prepared">
             <div ref={canvasRef} className={styles.canvasHost} aria-hidden="true" />
+            <RippleButtonShader
+                ref={tagRef}
+                type="button"
+                shader={RIPPLE_SURFACE}
+                className={styles.rippleTag}
+                data-carousel-ripple
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={(event) => {
+                    const project = PROJECTS[hoveredProjectRef.current]
+                    if (!project) return
+                    const href = `/work/${project.slug}`
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                        window.open(href, "_blank", "noopener,noreferrer")
+                    } else {
+                        savePosition(stageRef.current)
+                        router.push(href)
+                    }
+                }}
+            >
+                Read more
+            </RippleButtonShader>
             <span className={styles.worksAccessible}>Works</span>
             <nav className={styles.index} aria-label="Selected work projects">
                 {PROJECTS.map((project, index) => (

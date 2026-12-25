@@ -55,6 +55,12 @@
     white-space: nowrap;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .headline[data-reveal-pending] .run > :first-child {
+        color: transparent;
+    }
+}
+
 .italic {
     font-family: "Hero Cormorant Garamond", "Times New Roman", serif;
     font-style: italic;

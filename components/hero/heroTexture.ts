@@ -1,7 +1,9 @@
+import { characterBounds, paintScramble, revealRuns } from "./headlineRevealState"
+
 function drawRun(context: CanvasRenderingContext2D, run: HTMLElement, scene: DOMRect) {
     const [text, baseline] = Array.from(run.children)
     const node = text?.firstChild
-    if (!(node instanceof Text) || !baseline) return
+    if (!text || !baseline) return
 
     const style = getComputedStyle(text)
     const range = document.createRange()
@@ -10,27 +12,38 @@ function drawRun(context: CanvasRenderingContext2D, run: HTMLElement, scene: DOM
     const x = bounds.left - scene.left
     const y = baseline.getBoundingClientRect().top - scene.top
 
-    context.fillStyle = style.color
+    const reveal = revealRuns.get(text)
+    context.fillStyle = reveal?.color ?? style.color
     context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     context.fontKerning = "normal"
     context.textAlign = "left"
     context.textBaseline = "alphabetic"
 
+    if (!(node instanceof Text)) return
+
+    context.save()
+    if (reveal && reveal.resolved < reveal.characters.length) {
+        const edge = reveal.resolved ? characterBounds(node, reveal.characters[reveal.resolved - 1]).right - scene.left : x
+        context.beginPath()
+        context.rect(0, 0, Math.max(0, edge), scene.height)
+        context.clip()
+    }
+
     if (typeof context.letterSpacing === "string") {
         context.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing
         context.fillText(node.data, x, y)
-        return
+    } else {
+        // Use DOM glyph positions when canvas letter spacing is unavailable.
+        let offset = 0
+        for (const character of node.data) {
+            range.setStart(node, offset)
+            offset += character.length
+            range.setEnd(node, offset)
+            context.fillText(character, range.getBoundingClientRect().left - scene.left, y)
+        }
     }
-
-    // For older canvas implementations, use the DOM's glyph positions so
-    // negative tracking stays aligned across the whole run.
-    let offset = 0
-    for (const character of node.data) {
-        range.setStart(node, offset)
-        offset += character.length
-        range.setEnd(node, offset)
-        context.fillText(character, range.getBoundingClientRect().left - scene.left, y)
-    }
+    context.restore()
+    if (reveal) paintScramble(context, text, baseline, scene, reveal)
 }
 
 export function paintHeroTexture(

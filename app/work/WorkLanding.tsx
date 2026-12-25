@@ -14,7 +14,7 @@ export default function WorkLanding({ homepage = false }: { homepage?: boolean }
         <main className={`shell shell--work${homepage ? " shell--home" : ""}`}>
             <div className="work-page-stack">
                 <div className="work-hero-shell">
-                    <HeroSection showTexture={!homepage} />
+                    <HeroSection showTexture={!homepage} animateHeadline={homepage} />
                 </div>
                 <div className="work-reveal-stack">
                     <div className="work-content-panel">
