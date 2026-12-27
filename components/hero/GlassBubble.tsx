@@ -3,7 +3,12 @@
 import { useEffect, useRef } from "react"
 import { clamp, createGlassRenderer } from "./glassRenderer"
 import { paintHeroTexture } from "./heroTexture"
+import { REVEAL_COMPLETE_EVENT } from "./headlineRevealState"
 import styles from "./HeroSection.module.css"
+
+const ENTRANCE_DURATION_MS = 380
+const TRACK_SPRING = { stiffness: 0.22, damping: 0.66 }
+const RETURN_SPRING = { stiffness: 0.011, damping: 0.82 }
 
 type GlassBubbleProps = {
     sceneId: string
@@ -44,6 +49,9 @@ function connectGlassCursor(
     let disposed = false
     let positioned = false
     let visible = true
+    let introduced = false
+    let returning = false
+    let entranceStarted: number | null = null
 
     function hide() {
         delete canvas.dataset.glassVisible
@@ -51,6 +59,7 @@ function connectGlassCursor(
     }
 
     function leave() {
+        if (pointer) returning = true
         pointer = null
         delete tracking.dataset.glassActive
         if (!hover.matches) {
@@ -79,12 +88,12 @@ function connectGlassCursor(
         spring.ty = y + (area.top - hero.top)
     }
 
-    function setIdleTarget(time: number) {
+    function setIdleTarget(time: number, animate = true) {
         const bounds = tracking.querySelector("h1")?.getBoundingClientRect() ?? tracking.getBoundingClientRect()
         const hero = scene.getBoundingClientRect()
         const phase = time * Math.PI * 2 / 6000
-        spring.tx = bounds.left + bounds.width / 2 - hero.left + (motion.matches ? 0 : 2 * Math.sin(phase))
-        spring.ty = bounds.top + bounds.height / 2 - hero.top + (motion.matches ? 0 : 2 * Math.cos(phase))
+        spring.tx = bounds.left + bounds.width / 2 - hero.left + (animate && !motion.matches ? 2 * Math.sin(phase) : 0)
+        spring.ty = bounds.top + bounds.height / 2 - hero.top + (animate && !motion.matches ? 2 * Math.cos(phase) : 0)
     }
 
     function refreshTexture() {
@@ -107,12 +116,12 @@ function connectGlassCursor(
         }
     }
 
-    function draw() {
+    function draw(entranceScale = 1) {
         if (!renderer || !textureReady || !hover.matches) return
         const { x, y, vx, vy } = spring
         const speed = Math.hypot(vx, vy)
         const stretch = Math.min(maxStretch, speed * 0.012)
-        const radius = Math.min(size, width * 0.36) * 1.2 / 2
+        const radius = Math.min(size, width * 0.36) * 1.2 / 2 * entranceScale
         const rendered = renderer.draw(width, height, {
             x,
             y,
@@ -138,7 +147,23 @@ function connectGlassCursor(
             if (textureReady && pointer) syncPointer()
         }
         if (!textureReady || !hover.matches || !visible) return
-        if (!pointer) setIdleTarget(time)
+        if (!introduced) {
+            setIdleTarget(time, false)
+            settle()
+            positioned = true
+            entranceStarted ??= time
+            const progress = motion.matches ? 1 : Math.min(1, (time - entranceStarted) / ENTRANCE_DURATION_MS)
+            const eased = 1 - (1 - progress) ** 3
+            canvas.style.opacity = String(eased)
+            draw(0.94 + 0.06 * eased)
+            if (progress < 1) {
+                schedule()
+                return
+            }
+            introduced = true
+            previousTime = 0
+        }
+        if (!pointer) setIdleTarget(time, !returning)
         if (!positioned) {
             settle()
             positioned = true
@@ -147,9 +172,10 @@ function connectGlassCursor(
         /* Frames, not milliseconds. Bencho raises damping to dt so
            the spring sheds the same amount of energy on a dropped frame. */
         const dt = previousTime ? clamp((time - previousTime) / 16.67, 0, 2.5) : 1
-        const damping = 0.66 ** dt
-        spring.vx = (spring.vx + (spring.tx - spring.x) * 0.22 * dt) * damping
-        spring.vy = (spring.vy + (spring.ty - spring.y) * 0.22 * dt) * damping
+        const { stiffness, damping: frameDamping } = returning ? RETURN_SPRING : TRACK_SPRING
+        const damping = frameDamping ** dt
+        spring.vx = (spring.vx + (spring.tx - spring.x) * stiffness * dt) * damping
+        spring.vy = (spring.vy + (spring.ty - spring.y) * stiffness * dt) * damping
         spring.x = clamp(spring.x + spring.vx * dt, 0, width)
         spring.y = clamp(spring.y + spring.vy * dt, 0, height)
 
@@ -158,6 +184,7 @@ function connectGlassCursor(
             || Math.hypot(spring.vx, spring.vy) > 0.06
         )
         if (!moving) settle()
+        if (returning && !moving) returning = false
         draw()
         // Park the animation once the bubble is stationary.
         previousTime = moving ? time : 0
@@ -174,7 +201,8 @@ function connectGlassCursor(
     }
 
     function track(event: PointerEvent) {
-        if (!hover.matches || event.pointerType !== "mouse") return
+        if (!introduced || !hover.matches || event.pointerType !== "mouse") return
+        returning = false
         pointer = { x: event.clientX, y: event.clientY }
         setTarget(pointer.x, pointer.y)
         if (!renderer || !fontsReady) return
@@ -313,8 +341,16 @@ export default function GlassBubble({ sceneId, size, bend, fringe, magnification
         const scene = document.getElementById(sceneId)
         const tracking = scene?.querySelector<HTMLElement>("[data-glass-track]")
         if (!canvas || !scene || !tracking) return
-
-        return connectGlassCursor(canvas, scene, tracking, { size, bend, fringe, magnification, elasticity })
+        let disconnect: (() => void) | undefined
+        const begin = () => {
+            disconnect ??= connectGlassCursor(canvas, scene, tracking, { size, bend, fringe, magnification, elasticity })
+        }
+        scene.addEventListener(REVEAL_COMPLETE_EVENT, begin)
+        if (!scene.querySelector("h1")?.hasAttribute("data-reveal-pending")) begin()
+        return () => {
+            scene.removeEventListener(REVEAL_COMPLETE_EVENT, begin)
+            disconnect?.()
+        }
     }, [sceneId, size, bend, fringe, magnification, elasticity])
 
     return <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />

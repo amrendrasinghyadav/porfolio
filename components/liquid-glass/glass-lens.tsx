@@ -742,7 +742,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
     }
-  }, [disabled, orientation, glass])
+  }, [disabled, orientation, glass, frosted, overGlass])
 
   useEffect(() => {
     syncRef.current?.(true)

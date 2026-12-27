@@ -227,33 +227,8 @@
     border-radius: 20px;
 }
 
-.captureSources {
-    position: fixed;
-    top: 0;
-    left: -200vw;
-    display: grid;
-    gap: 20px;
-    pointer-events: none;
-}
-
-.captureCard {
-    box-sizing: border-box;
-    width: clamp(380px, 34vw, 480px);
-    height: 380px;
-    padding-top: 32px;
-    background: transparent;
-}
-
-.captureCard :global(.work-art) {
-    height: clamp(270px, 23vw, 320px);
-}
-
 @media (max-width: 1050px) {
     .card {
-        width: clamp(330px, 42vw, 430px);
-    }
-
-    .captureCard {
         width: clamp(330px, 42vw, 430px);
     }
 
@@ -300,15 +275,6 @@
         height: 275px;
     }
 
-    .captureCard {
-        width: min(calc(100vw - 52px), 430px);
-        height: 335px;
-    }
-
-    .captureCard :global(.work-art) {
-        height: 275px;
-    }
-
     .metadataRight {
         top: auto;
         bottom: 42px;
@@ -326,14 +292,6 @@
 
 @media (max-width: 420px) {
     .card :global(.work-art) {
-        height: 260px;
-    }
-
-    .captureCard {
-        height: 320px;
-    }
-
-    .captureCard :global(.work-art) {
         height: 260px;
     }
 

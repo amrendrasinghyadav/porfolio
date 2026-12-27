@@ -11,6 +11,7 @@ export type RevealRun = {
 }
 
 export const revealRuns = new WeakMap<Element, RevealRun>()
+export const REVEAL_COMPLETE_EVENT = "hero-reveal-complete"
 
 const FALLBACK_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#*/+%?!:|."
 

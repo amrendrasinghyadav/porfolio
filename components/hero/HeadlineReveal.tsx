@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { characterBounds, paintScramble, revealRuns, type RevealRun } from "./headlineRevealState"
+import { characterBounds, paintScramble, REVEAL_COMPLETE_EVENT, revealRuns, type RevealRun } from "./headlineRevealState"
 
 const SCRAMBLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#*/+%?"
 const DURATION_MS = 1500
@@ -17,8 +17,10 @@ export default function HeadlineReveal({ sceneId }: { sceneId: string }) {
         if (!scene || !headline) return
         if (hasPlayed || motion.matches) {
             headline.removeAttribute("data-reveal-pending")
+            scene.dispatchEvent(new Event(REVEAL_COMPLETE_EVENT))
             return
         }
+        headline.setAttribute("data-reveal-pending", "")
 
         const canvas = document.createElement("canvas")
         canvas.setAttribute("aria-hidden", "true")
@@ -48,6 +50,7 @@ export default function HeadlineReveal({ sceneId }: { sceneId: string }) {
             cancelAnimationFrame(frame)
             restore()
             headline!.removeAttribute("data-reveal-pending")
+            scene!.dispatchEvent(new Event(REVEAL_COMPLETE_EVENT))
         }
 
         function motionChanged() {
@@ -71,7 +74,10 @@ export default function HeadlineReveal({ sceneId }: { sceneId: string }) {
                 runs.push({ text, baseline, state })
                 revealRuns.set(text, state)
             }
-            if (!runs.length) return
+            if (!runs.length) {
+                finish()
+                return
+            }
             active = true
             scene!.insertBefore(canvas, scene!.querySelector("canvas"))
             const started = performance.now()

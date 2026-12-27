@@ -15,7 +15,7 @@ export default function AboutIntroduction() {
     const [interestIndex, setInterestIndex] = useState(0)
     const [interestText, setInterestText] = useState(interests[0])
     const [typing, setTyping] = useState(false)
-    const timers = useRef<number[]>([])
+    const timers = useRef(new Set<number>())
     const identityBusy = useRef(false)
     const interestBusy = useRef(false)
     const sound = useRef<ReturnType<typeof createAboutInteractionSound> | null>(null)
@@ -23,7 +23,11 @@ export default function AboutIntroduction() {
     useEffect(() => () => { timers.current.forEach(window.clearTimeout); sound.current?.close(); sound.current = null }, [])
 
     const later = (callback: () => void, delay: number) => {
-        timers.current.push(window.setTimeout(callback, delay))
+        const timer = window.setTimeout(() => {
+            timers.current.delete(timer)
+            callback()
+        }, delay)
+        timers.current.add(timer)
     }
     const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 

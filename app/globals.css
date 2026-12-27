@@ -453,31 +453,6 @@ a {
     -webkit-backdrop-filter: blur(12px) saturate(130%);
 }
 
-.random-letter-swap {
-    display: inline-flex;
-    align-items: center;
-}
-
-.random-letter-swap__letters {
-    display: inline-flex;
-}
-
-.random-letter-swap__slot {
-    position: relative;
-    display: inline-flex;
-    overflow: hidden;
-    white-space: pre;
-}
-
-.random-letter-swap__slot > span {
-    display: inline-block;
-}
-
-.random-letter-swap__slot > span:last-child {
-    position: absolute;
-    inset-inline: 0;
-}
-
 .sr-only {
     position: absolute;
     width: 1px;
