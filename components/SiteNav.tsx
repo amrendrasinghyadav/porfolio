@@ -2,10 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState, type MouseEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react"
 import { IconArrowUpRight } from "@tabler/icons-react"
-import RandomLetterSwap from "@/components/RandomLetterSwap"
-import LiquidNavGlass from "@/components/LiquidNavGlass"
+import { GlassLayer } from "@/components/liquid-glass/glass-layer"
+import { GlassCard } from "@/components/liquid-glass/glass-card"
+import { TAB_BAR_FLASH, TAB_BAR_OPTICS, useTabBar } from "@/components/liquid-glass/use-nav-glass"
+import styles from "./SiteNav.module.css"
 
 // Résumé opens in a new tab.
 const RESUME_URL =
@@ -27,16 +29,34 @@ const DEFAULT_LINKS: readonly NavLink[] = [
 
 export default function SiteNav() {
     const pathname = usePathname()
-    const [open, setOpen] = useState(false)
     const [hidden, setHidden] = useState(false)
-    const [overFooter, setOverFooter] = useState(false)
     const [workActive, setWorkActive] = useState(false)
-    const close = () => {
-        setOpen(false)
-    }
+    const glassHost = useRef<HTMLDivElement>(null)
+    const glassPill = useRef<HTMLSpanElement>(null)
+    const glassLens = useRef<HTMLCanvasElement>(null)
+    const active = pathname === "/about" ? 2 : pathname === "/playground" ? 1 : pathname === "/work" || (pathname === "/" && workActive) ? 0 : -1
+    useTabBar(glassHost, glassPill, glassLens, active, pathname.startsWith("/work/") ? 0 : 3, false, "frosted", pathname)
+
+    useLayoutEffect(() => {
+        const host = glassHost.current
+        const pill = glassPill.current
+        if (!host || !pill) return
+        const update = () => {
+            const link = host.querySelector<HTMLElement>('[data-nav-selection][aria-current="page"]')
+            if (!link) return
+            const hostRect = host.getBoundingClientRect()
+            const linkRect = link.getBoundingClientRect()
+            const scale = hostRect.width / host.offsetWidth
+            pill.style.setProperty("--nav-lens-left", `${(linkRect.left - hostRect.left) / scale - 4}px`)
+            pill.style.setProperty("--nav-lens-width", `${link.offsetWidth + 8}px`)
+        }
+        update()
+        const observer = new ResizeObserver(update)
+        observer.observe(host)
+        return () => observer.disconnect()
+    }, [active, pathname])
 
     const openWork = (event: MouseEvent<HTMLAnchorElement>) => {
-        close()
         if (pathname !== "/") return
 
         const selectedWork = document.getElementById("selected-work")
@@ -73,13 +93,11 @@ export default function SiteNav() {
             const isFooterRevealing = (pathname === "/" || pathname === "/about") && contentPanel !== null &&
                 contentPanel.getBoundingClientRect().bottom < window.innerHeight
             const shouldHide = selectedWorkTop <= 96 && !isFooterRevealing
-            setOverFooter(isFooterRevealing)
             const isInWork = selectedWorkTop <= 1
             const isInTestimonials = testimonialsTop <= sectionActivationLine
             setWorkActive(isInWork && !isInTestimonials)
 
             setHidden(shouldHide)
-            if (shouldHide) setOpen(false)
 
             const isWorkLanding = pathname === "/" || pathname === "/work"
             if (
@@ -123,112 +141,36 @@ export default function SiteNav() {
         }
     }, [pathname])
 
-    const isProjectPage = pathname.startsWith("/work/")
-    const links = DEFAULT_LINKS
-    const active = pathname === "/about" ? 2 : pathname === "/playground" ? 1 : pathname === "/work" || (pathname === "/" && workActive) ? 0 : -1
-
-    if (isProjectPage) return null
+    if (pathname.startsWith("/work/")) return null
 
     return (
-        <header
-            className="site-header"
-            data-hidden={hidden}
-            data-on-footer={overFooter}
-            aria-hidden={hidden}
-        >
-            <LiquidNavGlass active={active} paused={hidden} open={open}>
-                <Link
-                    className="nav-bar__logo"
-                    href="/"
-                    onClick={close}
-                    aria-label="Amrendra — Home"
-                >
-                    <span className="nav-bar__logo-mark">
-                        <video
-                            src="/brand/hive-cats.webm"
-                            width="36"
-                            height="36"
-                            autoPlay
-                            muted
-                            loop
-                            playsInline
-                            preload="metadata"
-                            aria-hidden="true"
-                        />
-                    </span>
-                    <span
-                        className="nav-bar__logo-preview"
-                        aria-hidden="true"
-                    >
-                        <video
-                            src="/brand/cat-typing.webm"
-                            autoPlay
-                            muted
-                            loop
-                            playsInline
-                            preload="metadata"
-                        />
-                    </span>
+        <header className="site-header" data-hidden={hidden} aria-hidden={hidden}>
+            <nav ref={glassHost} className={styles.bar} data-glass-host="" aria-label="Primary">
+                <GlassLayer surface="hybrid" faceSaturation={0.3} stickyInOrder snapshotKey={pathname} floating swell={false} flash={TAB_BAR_FLASH} slack={{ x: 40, y: 40, fixedWidth: true }} optics={TAB_BAR_OPTICS} />
+                <span ref={glassPill} className={styles.pill} data-glass-highlight="" data-active={active >= 0} aria-hidden="true" />
+                <Link className={`${styles.item} ${styles.logoLink}`} href="/" aria-label="Amrendra — Home">
+                    <video className={styles.logo} src="/brand/hive-cats.webm" width="28" height="28" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+                    <div className={`nav-bar__logo-preview ${styles.logoPreview}`} data-glass-skip="" aria-hidden="true">
+                        <GlassCard key={pathname} surface="frosted" tintAmount={0.15} faceSaturation={0.2} className={styles.previewCard}>
+                            <video src="/brand/cat-typing.webm" autoPlay muted loop playsInline preload="metadata" />
+                        </GlassCard>
+                    </div>
                 </Link>
-
-                <button
-                    type="button"
-                    className="nav-bar__toggle"
-                    aria-expanded={open}
-                    aria-label={open ? "Close menu" : "Open menu"}
-                    onClick={() => {
-                        setOpen((v) => !v)
-                    }}
-                >
-                    <span className="nav-bar__toggle-bar" />
-                    <span className="nav-bar__toggle-bar" />
-                </button>
-
-                <div className="nav-bar__menu">
-                    <nav className="nav-bar__nav" aria-label="Primary">
-                        <ul className="nav-bar__links">
-                            {links.map(
-                                ({ href, label, external, work }, index) => {
-                                return (
-                                    <li key={label}>
-                                        {external ? (
-                                            <a
-                                                href={href}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                onClick={close}
-                                            >
-                                                <RandomLetterSwap
-                                                    label={label}
-                                                    mode="pingpong"
-                                                    staggerDuration={0.035}
-                                                />
-                                                <IconArrowUpRight aria-hidden="true" />
-                                            </a>
-                                        ) : (
-                                            <Link
-                                                href={href}
-                                                data-liquid-index={index}
-                                                aria-current={index === active ? "page" : undefined}
-                                                onClick={
-                                                    work ? openWork : close
-                                                }
-                                            >
-                                                <RandomLetterSwap
-                                                    label={label}
-                                                    mode="pingpong"
-                                                    staggerDuration={0.035}
-                                                />
-                                            </Link>
-                                        )}
-                                    </li>
-                                )
-                                },
-                            )}
-                        </ul>
-                    </nav>
-                </div>
-            </LiquidNavGlass>
+                {DEFAULT_LINKS.map(({ href, label, external, work }, index) => (
+                    external ? (
+                        <a key={label} className={styles.item} href={href} target="_blank" rel="noopener noreferrer">
+                            <span className={styles.externalLabel}>{label}<IconArrowUpRight aria-hidden="true" /></span>
+                        </a>
+                    ) : (
+                        <Link key={label} className={styles.item} href={href} data-nav-selection=""
+                            aria-current={index === active ? "page" : undefined}
+                            onClick={work ? openWork : undefined}>
+                            {label}
+                        </Link>
+                    )
+                ))}
+                <canvas ref={glassLens} aria-hidden="true" style={{ position: "absolute", zIndex: 30, maxWidth: "none", pointerEvents: "none", width: 0, height: 0, opacity: 0 }} />
+            </nav>
         </header>
     )
 }

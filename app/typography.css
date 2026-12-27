@@ -1,5 +1,13 @@
 @font-face {
     font-family: "Hero Sans";
+    src: url("/fonts/hero-geist-latin-300.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 300;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Hero Sans";
     /* Replace the source with the licensed Plain Regular asset when available. */
     src: url("/fonts/hero-geist-latin-400.woff2") format("woff2");
     font-style: normal;

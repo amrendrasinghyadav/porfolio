@@ -42,6 +42,8 @@ function connectGlassCursor(
     let textureReady = false
     let fontsReady = false
     let disposed = false
+    let positioned = false
+    let visible = true
 
     function hide() {
         delete canvas.dataset.glassVisible
@@ -50,12 +52,14 @@ function connectGlassCursor(
 
     function leave() {
         pointer = null
-        previousTime = 0
-        hide()
-        if (!needsTexture) {
+        delete tracking.dataset.glassActive
+        if (!hover.matches) {
+            hide()
             cancelAnimationFrame(frame)
-            frame = 0
+            frame = previousTime = 0
+            return
         }
+        schedule()
     }
 
     function settle() {
@@ -73,6 +77,14 @@ function connectGlassCursor(
         // Convert headline-local pixels to the coordinates used by the scene texture.
         spring.tx = x + (area.left - hero.left)
         spring.ty = y + (area.top - hero.top)
+    }
+
+    function setIdleTarget(time: number) {
+        const bounds = tracking.querySelector("h1")?.getBoundingClientRect() ?? tracking.getBoundingClientRect()
+        const hero = scene.getBoundingClientRect()
+        const phase = time * Math.PI * 2 / 6000
+        spring.tx = bounds.left + bounds.width / 2 - hero.left + (motion.matches ? 0 : 2 * Math.sin(phase))
+        spring.ty = bounds.top + bounds.height / 2 - hero.top + (motion.matches ? 0 : 2 * Math.cos(phase))
     }
 
     function refreshTexture() {
@@ -96,11 +108,11 @@ function connectGlassCursor(
     }
 
     function draw() {
-        if (!renderer || !pointer || !textureReady) return
+        if (!renderer || !textureReady || !hover.matches) return
         const { x, y, vx, vy } = spring
         const speed = Math.hypot(vx, vy)
         const stretch = Math.min(maxStretch, speed * 0.012)
-        const radius = Math.min(size, width * 0.36) / 2
+        const radius = Math.min(size, width * 0.36) * 1.2 / 2
         const rendered = renderer.draw(width, height, {
             x,
             y,
@@ -114,8 +126,8 @@ function connectGlassCursor(
             hide()
         } else if (!canvas.dataset.glassVisible) {
             canvas.dataset.glassVisible = "true"
-            tracking.dataset.glassActive = "true"
         }
+        if (rendered && pointer) tracking.dataset.glassActive = "true"
     }
 
     function tick(time: number) {
@@ -123,12 +135,14 @@ function connectGlassCursor(
         if (needsTexture && renderer && fontsReady) {
             needsTexture = false
             refreshTexture()
-            if (pointer && textureReady) {
-                syncPointer()
-                return
-            }
+            if (textureReady && pointer) syncPointer()
         }
-        if (!pointer || !textureReady) return
+        if (!textureReady || !hover.matches || !visible) return
+        if (!pointer) setIdleTarget(time)
+        if (!positioned) {
+            settle()
+            positioned = true
+        }
 
         /* Frames, not milliseconds. Bencho raises damping to dt so
            the spring sheds the same amount of energy on a dropped frame. */
@@ -147,7 +161,7 @@ function connectGlassCursor(
         draw()
         // Park the animation once the bubble is stationary.
         previousTime = moving ? time : 0
-        if (moving) schedule()
+        if (moving || (!pointer && !motion.matches)) schedule()
     }
 
     function schedule() {
@@ -161,7 +175,6 @@ function connectGlassCursor(
 
     function track(event: PointerEvent) {
         if (!hover.matches || event.pointerType !== "mouse") return
-        const entering = !pointer
         pointer = { x: event.clientX, y: event.clientY }
         setTarget(pointer.x, pointer.y)
         if (!renderer || !fontsReady) return
@@ -169,7 +182,7 @@ function connectGlassCursor(
             if (needsTexture) schedule()
             return
         }
-        if (entering || motion.matches) {
+        if (motion.matches) {
             settle()
             draw()
         } else {
@@ -178,16 +191,19 @@ function connectGlassCursor(
     }
 
     function syncPointer() {
-        if (!pointer || !textureReady) return
+        if (!textureReady) return
+        if (!pointer) {
+            schedule()
+            return
+        }
         const pointedElement = document.elementFromPoint(pointer.x, pointer.y)
         if (!tracking.contains(pointedElement)) {
             leave()
             return
         }
         setTarget(pointer.x, pointer.y)
-        settle()
-        previousTime = 0
-        draw()
+        if (motion.matches) settle()
+        schedule()
     }
 
     function initialize() {
@@ -210,7 +226,10 @@ function connectGlassCursor(
     }
 
     function hoverChanged() {
-        if (hover.matches) initialize()
+        if (hover.matches) {
+            initialize()
+            schedule()
+        }
         else leave()
     }
 
@@ -218,6 +237,15 @@ function connectGlassCursor(
     const resize = new ResizeObserver(invalidate)
     resize.observe(scene)
     resize.observe(tracking)
+    const intersection = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting
+        if (visible) schedule()
+        else {
+            cancelAnimationFrame(frame)
+            frame = previousTime = 0
+        }
+    })
+    intersection.observe(scene)
     const mutation = new MutationObserver(invalidate)
     mutation.observe(scene, { attributes: true, attributeFilter: ["class", "style"] })
     const headline = tracking.querySelector("h1")
@@ -254,6 +282,7 @@ function connectGlassCursor(
         cancelAnimationFrame(frame)
         hide()
         resize.disconnect()
+        intersection.disconnect()
         mutation.disconnect()
         document.fonts.removeEventListener("loadingdone", invalidate)
         image?.removeEventListener("load", invalidate)

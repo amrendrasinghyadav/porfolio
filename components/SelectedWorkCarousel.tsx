@@ -61,6 +61,8 @@ let introEntered = false
 const RETURN_POSITION_KEY = "selectedWorkReturnPosition"
 const TAG_WIDTH = 104
 const TAG_HEIGHT = 38
+// Keep in sync with the compact layout breakpoint in SelectedWorkCarousel.module.css.
+const COMPACT_LAYOUT_WIDTH = 1100
 const WHEEL_GESTURE_GAP_MS = 180
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", " "])
 
@@ -165,6 +167,25 @@ export default function SelectedWorkCarousel() {
             target = next
         }
 
+        const canInteract = (now: number) => {
+            if (phase === Phase.FALLBACK) return true
+            if (phase !== Phase.BROWSING) return false
+            const nearest = Math.round(target)
+            const settledTarget = now - lastInput > 130 && Math.abs(target - nearest) < 0.16 ? nearest : target
+            return Math.abs(visual - Math.round(visual)) * 12 + Math.abs(settledTarget - visual) * 4 <= 0.02
+        }
+
+        const hideTag = () => {
+            hoveredProject = -1
+            hoveredProjectRef.current = -1
+            hover.amount = 0
+            stage.style.cursor = ""
+            if (tagRef.current) {
+                tagRef.current.style.opacity = "0"
+                tagRef.current.style.transform = "scale(0)"
+            }
+        }
+
         const showDOM = (amount: number) => {
             const centered = clamp(Math.round(visual), 0, PROJECTS.length - 1)
             if (centered !== activeValue) {
@@ -175,8 +196,9 @@ export default function SelectedWorkCarousel() {
                 if (!card) return
                 const on = index === centered
                 card.style.opacity = on ? "1" : "0"
-                card.style.pointerEvents = phase === Phase.FALLBACK && on && amount > 0.98 ? "auto" : "none"
-                card.querySelector("a")?.setAttribute("tabindex", on && amount > 0.98 ? "0" : "-1")
+                const interactive = canInteract(performance.now()) && on && amount > 0.98
+                card.style.pointerEvents = phase === Phase.FALLBACK && interactive ? "auto" : "none"
+                card.querySelector("a")?.setAttribute("tabindex", interactive ? "0" : "-1")
                 const video = card.querySelector("video")
                 if (video) {
                     if (on && visible && video.paused) void video.play().catch(() => {})
@@ -188,7 +210,7 @@ export default function SelectedWorkCarousel() {
         // Mirror the shader's screen-to-texture mapping so only visible image
         // pixels can be targeted, including where the glass lip refracts them.
         const hitProject = (clientX: number, clientY: number) => {
-            if (!uniforms || !atlasPixels || (phase !== Phase.BROWSING && phase !== Phase.INTRO) || (phase === Phase.INTRO && state.opacity <= 0.01)) return -1
+            if (!uniforms || !atlasPixels || !canInteract(performance.now())) return -1
             const rect = stage.getBoundingClientRect()
             if (clientX < Math.max(rect.left, 0) || clientX >= Math.min(rect.right, window.innerWidth) ||
                 clientY < Math.max(rect.top, 0) || clientY >= Math.min(rect.bottom, window.innerHeight)) return -1
@@ -295,7 +317,7 @@ export default function SelectedWorkCarousel() {
                 const distance = i === 3 ? travel[1] + travel[3] : travel[i]
                 const spreadAngle = Math.sign(slot) * STEP * distance
                 const angle = spreadAngle * (1 - state.shift) + BROWSE_ANGLE[i] * state.shift + spin
-                positions[i].set(cx + Math.cos(angle) * radius * launch, Math.sin(angle) * radius * launch + (rect.width <= 760 ? rect.height * 0.04 * state.shift : 0))
+                positions[i].set(cx + Math.cos(angle) * radius * launch, Math.sin(angle) * radius * launch + (rect.width <= COMPACT_LAYOUT_WIDTH ? rect.height * 0.04 * state.shift : 0))
                 const activeHover = FAN_PROJECT[i] === hoveredProject
                 if (activeHover) positions[i].add(new THREE.Vector2(hover.leanX, hover.leanY))
                 rotations[i] = 0
@@ -332,7 +354,6 @@ export default function SelectedWorkCarousel() {
             uniforms.uBandBottom.value = rect.height * CAROUSEL.bottomBand
             const tagX = clamp(hover.x + 14, -rect.width / 2 + TAG_WIDTH / 2, rect.width / 2 - TAG_WIDTH / 2)
             const tagY = clamp(hover.y - 20, -rect.height / 2 + TAG_HEIGHT / 2, rect.height / 2 - TAG_HEIGHT / 2)
-            // The official component replaces the tag drawn by the carousel shader.
             uniforms.uTag.value.set(tagX, tagY, 0, 0)
             if (tagRef.current) {
                 const tag = tagRef.current
@@ -353,7 +374,7 @@ export default function SelectedWorkCarousel() {
             const bridgeWidth = seedWidth + (previousOrbitWidth - seedWidth) * growth
             const bridgeHeight = bridgeWidth * finalTextureHeight / finalTextureWidth
             const bridgeScale = bridgeWidth / seedWidth
-            uniforms.uLinkCenter.value.set(cx, rect.width <= 760 ? rect.height * 0.04 * shift : 0)
+            uniforms.uLinkCenter.value.set(cx, rect.width <= COMPACT_LAYOUT_WIDTH ? rect.height * 0.04 * shift : 0)
             let links = 0
             if (phase === Phase.INTRO && state.launch > 0 && state.spread < 0.995) {
                 const order = [2, 0, 1, 3]
@@ -407,6 +428,10 @@ export default function SelectedWorkCarousel() {
                 showDOM(1)
             }
             const stageBounds = stage.getBoundingClientRect()
+            const interactive = canInteract(now)
+            if (!interactive) hideTag()
+            const pointedElement = pointer.seeded ? document.elementFromPoint(pointer.x, pointer.y) : null
+            pointer.inside = interactive && !!pointedElement && stage.contains(pointedElement) && !pointedElement.closest("a, button")
             const previousHover = hoveredProject
             hoveredProject = pointer.inside ? hitProject(pointer.x, pointer.y) : -1
             hoveredProjectRef.current = hoveredProject
@@ -418,14 +443,14 @@ export default function SelectedWorkCarousel() {
             if (inside && previousHover < 0) {
                 hover.x = wantedX
                 hover.y = wantedY
-            } else if (pointer.seeded) {
+            } else if (interactive && pointer.seeded) {
                 hover.x += (wantedX - hover.x) * chase
                 hover.y += (wantedY - hover.y) * chase
             }
             const strength = inside && !reduced.matches ? 1 : 0
             hover.amount += ((inside ? 1 : 0) - hover.amount) * chase
             hover.leanX += ((strength ? clamp(wantedX * 0.025, -7, 7) : 0) - hover.leanX) * chase
-            const centerY = stageBounds.width <= 760 ? stageBounds.height * 0.04 : 0
+            const centerY = stageBounds.width <= COMPACT_LAYOUT_WIDTH ? stageBounds.height * 0.04 : 0
             hover.leanY += ((strength ? clamp((wantedY - centerY) * 0.025, -7, 7) : 0) - hover.leanY) * chase
             if (Math.abs(hover.amount - (inside ? 1 : 0)) < 0.001) hover.amount = inside ? 1 : 0
             render(now)
@@ -441,21 +466,28 @@ export default function SelectedWorkCarousel() {
             pointer.x = event.clientX
             pointer.y = event.clientY
             pointer.inside = !(event.target as Element).closest("a, button")
-            if (!pointer.seeded) {
+            if (!pointer.seeded && canInteract(performance.now())) {
                 const rect = stage.getBoundingClientRect()
                 hover.x = event.clientX - rect.left - rect.width / 2
                 hover.y = rect.top + rect.height / 2 - event.clientY
-                pointer.seeded = true
             }
+            pointer.seeded = true
             schedule()
         }
-        const onPointerLeave = () => {
+        const rememberPointer = (event: PointerEvent) => {
+            if (event.pointerType !== "mouse") return
+            pointer.x = event.clientX
+            pointer.y = event.clientY
+            pointer.seeded = true
+        }
+        const onPointerLeave = (event: PointerEvent) => {
+            pointer.x = event.clientX
+            pointer.y = event.clientY
             pointer.inside = false
             tagRef.current?.dispatchEvent(new PointerEvent("pointerleave"))
             schedule()
         }
-        // The cursor-following pill is offset from the pointer, so pass card
-        // presses to the actual button without changing the card's hit area.
+        // Forward card presses to the offset, pointer-transparent glass button.
         const onPointerDown = (event: PointerEvent) => {
             if (event.button !== 0 || (event.target as Element).closest("a, button") || hitProject(event.clientX, event.clientY) < 0) return
             tagRef.current?.dispatchEvent(new PointerEvent("pointerdown", {
@@ -464,6 +496,13 @@ export default function SelectedWorkCarousel() {
             }))
         }
         const onPointerCancel = () => tagRef.current?.dispatchEvent(new PointerEvent("pointercancel"))
+        const guardPreviewClick = (event: MouseEvent) => {
+            if (canInteract(performance.now())) return
+            if (event.target instanceof Element && event.target.closest(".project-card")) {
+                event.preventDefault()
+                event.stopPropagation()
+            }
+        }
         const onClick = (event: MouseEvent) => {
             if (event.button !== 0 && event.button !== 1) return
             if (event.defaultPrevented || (event.target as Element).closest("a, button")) return
@@ -482,10 +521,12 @@ export default function SelectedWorkCarousel() {
             }))
         }
         stage.addEventListener("pointermove", onPointerMove)
+        window.addEventListener("pointermove", rememberPointer, { passive: true })
         stage.addEventListener("pointerleave", onPointerLeave)
         stage.addEventListener("pointerdown", onPointerDown)
         stage.addEventListener("pointercancel", onPointerCancel)
         stage.addEventListener("click", onClick)
+        stage.addEventListener("click", guardPreviewClick, true)
         stage.addEventListener("auxclick", onClick)
 
         const buildTimeline = () => {
@@ -661,6 +702,10 @@ export default function SelectedWorkCarousel() {
             }
             if (phase === Phase.BROWSING || phase === Phase.FALLBACK) {
                 readTarget()
+                if (!canInteract(performance.now())) {
+                    hideTag()
+                    showDOM(0)
+                }
                 schedule()
             }
         }
@@ -815,10 +860,12 @@ export default function SelectedWorkCarousel() {
             cancelAnimationFrame(frame)
             observer.disconnect()
             stage.removeEventListener("pointermove", onPointerMove)
+            window.removeEventListener("pointermove", rememberPointer)
             stage.removeEventListener("pointerleave", onPointerLeave)
             stage.removeEventListener("pointerdown", onPointerDown)
             stage.removeEventListener("pointercancel", onPointerCancel)
             stage.removeEventListener("click", onClick)
+            stage.removeEventListener("click", guardPreviewClick, true)
             stage.removeEventListener("auxclick", onClick)
             window.removeEventListener("scroll", onScroll)
             window.removeEventListener("wheel", onWheel)
@@ -905,8 +952,8 @@ export default function SelectedWorkCarousel() {
                     <li key={project.slug} ref={(node) => { cardsRef.current[index] = node }} className={styles.card}>
                         <Link className="project-card" href={`/work/${project.slug}`} onClick={(event) => {
                             if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) savePosition(stageRef.current)
-                        }} aria-label={`View case study: ${project.title}`} tabIndex={index === 0 ? 0 : -1}>
-                            <Image className={styles.thumbnail} src={THUMBNAILS[index]} alt="" fill sizes="(max-width: 760px) 90vw, 540px" />
+                        }} aria-label={`View case study: ${project.title}`} tabIndex={-1}>
+                            <Image className={styles.thumbnail} src={THUMBNAILS[index]} alt="" fill sizes="(max-width: 1100px) 90vw, 540px" />
                         </Link>
                     </li>
                 ))}

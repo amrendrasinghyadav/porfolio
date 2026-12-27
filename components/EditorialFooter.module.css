@@ -8,6 +8,8 @@
     inline-size: 100%;
     min-block-size: max(640px, 100svh);
     overflow: clip;
+    /* Keep the sticky footer paint inside its bounds at fractional browser zoom. */
+    clip-path: inset(0);
     background: var(--color-text-primary);
     color: var(--color-background);
     font-family: var(--font-primary);

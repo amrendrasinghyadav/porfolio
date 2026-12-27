@@ -1,8 +1,8 @@
 @font-face {
-    font-family: "Hero Cormorant Garamond";
-    src: url("/fonts/hero-cormorant-latin-500-italic.woff2") format("woff2");
+    font-family: "Hero EB Garamond";
+    src: url("/fonts/eb-garamond-latin-400-italic.woff2") format("woff2");
     font-style: italic;
-    font-weight: 500;
+    font-weight: 400;
     font-display: swap;
 }
 
@@ -43,7 +43,7 @@
     margin: 0;
     font-family: "Hero Sans", var(--font-sans);
     font-size: clamp(74px, calc(4.7vw + 55px), 127px);
-    font-weight: 400;
+    font-weight: 300;
     font-synthesis: none;
     font-kerning: normal;
     letter-spacing: -0.05em;
@@ -62,12 +62,12 @@
 }
 
 .italic {
-    font-family: "Hero Cormorant Garamond", "Times New Roman", serif;
+    font-family: "Hero EB Garamond", "Times New Roman", serif;
     font-style: italic;
-    font-weight: 500;
+    font-weight: 400;
     font-size: 1.13em;
     line-height: 0;
-    letter-spacing: -0.065em;
+    letter-spacing: -0.02em;
 }
 
 .baseline {
@@ -122,7 +122,4 @@
         display: initial;
     }
 
-    .desktopBreak {
-        display: none;
-    }
 }

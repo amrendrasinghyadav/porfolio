@@ -6,6 +6,8 @@
  * https://guglielmogiannattasio.it. MIT licensed. Adapted for this portfolio.
  */
 import * as React from "react"
+import { GlassLayer } from "@/components/liquid-glass/glass-layer"
+import { CASE_STUDY_GLASS_BACKDROP, CASE_STUDY_GLASS_SURFACE } from "@/components/liquid-glass/case-study-glass"
 
 const PAD = 14 // canvas bleed around the pill, for shadows and ripples
 
@@ -20,12 +22,12 @@ const NIMBUS_CSS = `
   box-shadow:inset 0 1px 1px var(--n-rim),inset 0 0 0 1px rgba(255,255,255,.2),0 12px 32px -14px rgba(0,40,90,.5),0 2px 6px rgba(0,40,90,.1)}
 .nimbus-nav[data-refract="on"] .nimbus-glass{-webkit-backdrop-filter:url(#nimbus-refract) blur(2px) saturate(1.2) brightness(1.08);backdrop-filter:url(#nimbus-refract) blur(2px) saturate(1.2) brightness(1.08)}
 .nimbus-water{position:absolute;left:${-PAD}px;top:${-PAD}px;z-index:-1;pointer-events:none;max-width:none}
+.nimbus-selection-glass{position:absolute;top:0;left:0;z-index:-1;isolation:isolate;visibility:hidden;pointer-events:none;border:1px solid rgb(0 0 0 / 10%);border-radius:9999px;background:rgb(255 255 255 / 60%);box-shadow:0 1px 2px rgb(0 0 0 / 5%);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .nimbus-nav[data-gl="off"] .nimbus-water{display:none}
 .nimbus-drop{display:none;position:absolute;top:6px;bottom:6px;left:0;border-radius:999px;z-index:-1;pointer-events:none;will-change:transform,width;
   background:radial-gradient(120% 140% at 30% 0%,rgba(255,255,255,.75),rgba(255,255,255,0) 55%),rgba(255,255,255,.38);
   box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -2px 6px rgba(0,162,255,.22),inset 0 0 0 1px rgba(255,255,255,.55),0 6px 16px -6px rgba(0,70,140,.45)}
 .nimbus-nav[data-gl="off"] .nimbus-drop{display:block}
-.project-detail__rail.nimbus-nav[data-gl="off"] .nimbus-drop{box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -2px 6px rgba(0,33,204,.08),inset 0 0 0 1px rgba(255,255,255,.55),0 6px 16px -6px rgba(35,47,76,.25)}
 .nimbus-item{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--n-fg-soft);
   font-family:inherit;font-weight:500;font-size:14px;line-height:1;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:color .25s}
 .nimbus-item:hover,.nimbus-item[aria-current="page"]{color:var(--n-fg)}
@@ -66,16 +68,16 @@ const NIMBUS_CSS = `
 const VERT = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`
 const FRAG = `precision highp float;
 uniform vec2 uRes;uniform float uDpr;uniform float uTime;uniform vec4 uPill;
-uniform vec4 uBlob[6];uniform float uSy[6];uniform vec4 uRip[6];uniform vec3 uMouse;uniform float uDark;uniform float uAmb;uniform float uSidebar;
+uniform vec4 uBlob[6];uniform float uSy[6];uniform vec4 uRip[6];uniform float uDark;uniform float uAmb;uniform float uSidebar;uniform float uIndicatorOnly;
 float sdRB(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float sdCap(vec2 p,vec4 B,float sy){p-=B.xy;p.y/=sy;p.x=max(abs(p.x)-B.z,0.);return(length(p)-B.w)*min(1.,sy);}
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float dropD(vec2 p){float d=1e4;for(int i=0;i<6;i++){if(uBlob[i].w>.5){d=smin(d,sdCap(p,uBlob[i],uSy[i]),13.);}}return d;}
-float pillD(vec2 p){vec2 h=uPill.zw*.5;return sdRB(p-uPill.xy-h,h,min(h.x,h.y));}
+// A standalone indicator needs the same unclipped edges as one inside the rail.
+float pillD(vec2 p){vec2 h=uPill.zw*.5;return mix(sdRB(p-uPill.xy-h,h,min(h.x,h.y)),-100.,uIndicatorOnly);}
 float lens(float d,float w){float t=clamp(-d/w,0.,1.);return sqrt(1.-(1.-t)*(1.-t));}
 float waves(vec2 p){float w=0.;
  for(int i=0;i<6;i++){vec4 R=uRip[i];if(R.w>0.){float x=length(p-R.xy)-R.z*240.;w+=R.w*exp(-R.z*1.7)*sin(x*.3)*exp(-x*x/700.);}}
- vec2 m=p-uMouse.xy;w+=uMouse.z*3.6*exp(-dot(m,m)/1000.);
  w+=uAmb*(sin(p.x*.05+uTime*1.2)*.45+sin(p.x*.13-uTime*.85+p.y*.2)*.25);return w;}
 float H(vec2 p){float dp=pillD(p);return lens(dp,uPill.w*.36)*2.4+lens(dropD(p),11.)*7.5+waves(p)*smoothstep(0.,7.,-dp);}
 float caus(vec2 p,float t){vec2 q=p;float c=0.;for(int i=0;i<3;i++){q+=vec2(sin(q.y*1.1+t),cos(q.x*1.3-t*.7))*.6;c+=1./(1.+16.*abs(sin(q.x)*sin(q.y)));}return c/3.;}
@@ -123,7 +125,6 @@ function makeState() {
     rips: [] as Rip[],
     t: { x: 0, cy: 0, q: 0, r: 21 },
     q: 0,
-    mouse: { x: 0, y: 0, s: 0, on: false },
     moving: false,
     split: false,
     ready: false,
@@ -163,6 +164,7 @@ function initGL(canvas: HTMLCanvasElement, sidebar: boolean) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { gl.deleteProgram(p); gl.deleteShader(vs); gl.deleteShader(fs); return null }
   gl.useProgram(p)
   gl.uniform1f(gl.getUniformLocation(p, "uSidebar"), sidebar ? 1 : 0)
+  gl.uniform1f(gl.getUniformLocation(p, "uIndicatorOnly"), 0)
   const buf = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buf)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -170,7 +172,7 @@ function initGL(canvas: HTMLCanvasElement, sidebar: boolean) {
   gl.enableVertexAttribArray(loc)
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
   const u: Record<string, WebGLUniformLocation | null> = {}
-  for (const n of ["uRes", "uDpr", "uTime", "uPill", "uBlob", "uSy", "uRip", "uMouse", "uDark", "uAmb"]) u[n] = gl.getUniformLocation(p, n)
+  for (const n of ["uRes", "uDpr", "uTime", "uPill", "uBlob", "uSy", "uRip", "uDark", "uAmb"]) u[n] = gl.getUniformLocation(p, n)
   return { gl, u, program: p, buffer: buf, shaders: [vs, fs] }
 }
 
@@ -180,12 +182,13 @@ function supportsRefraction() {
   return /Chrome\/|Chromium\/|Edg\//.test(ua) && !/Firefox\//.test(ua) && CSS.supports("backdrop-filter", "url(#a)")
 }
 
-type Props = { active: number; paused?: boolean; open?: boolean; variant?: "header" | "sidebar" | "action"; interactionTarget?: React.RefObject<HTMLElement | null>; children?: React.ReactNode }
+type Props = { active: number; paused?: boolean; open?: boolean; variant?: "header" | "sidebar" | "action"; children?: React.ReactNode }
 
-export default function LiquidNavGlass({ active, paused = false, open = false, variant = "header", interactionTarget, children }: Props) {
+export default function LiquidNavGlass({ active, paused = false, open = false, variant = "header", children }: Props) {
   const navRef = React.useRef<HTMLDivElement>(null)
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const dropRef = React.useRef<HTMLSpanElement>(null)
+  const selectionRef = React.useRef<HTMLSpanElement>(null)
   const st = React.useRef(makeState())
   const pausedRef = React.useRef(paused)
   React.useLayoutEffect(() => { pausedRef.current = paused }, [paused])
@@ -197,6 +200,24 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
     const sep = Math.abs(s.a.x - s.b.x)
     const thin = Math.min(sep / (2 * (s.vertical ? T.r : s.q + T.r) || 1), 1)
     const r = T.r * (1 - 0.3 * thin)
+    const selection = selectionRef.current
+    if (selection) {
+      selection.style.visibility = s.active ? "visible" : "hidden"
+      if (s.active) {
+        const center = (s.a.x + s.b.x) / 2
+        const width = `${(2 * (s.q + T.r)).toFixed(2)}px`
+        const height = `${(2 * T.r).toFixed(2)}px`
+        const x = s.vertical ? s.canvasLeft + T.cy - s.q - T.r : s.canvasLeft + center - s.q - T.r
+        const y = s.vertical ? s.canvasTop + center - T.r : s.canvasTop + T.cy - T.r
+        const transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) ${s.vertical ? 'scaleX' : 'scaleY'}(${s.sy.s.toFixed(4)})`
+        if (selection.style.width !== width || selection.style.height !== height || selection.style.transform !== transform) {
+          selection.style.width = width
+          selection.style.height = height
+          selection.style.transform = transform
+          selection.dispatchEvent(new Event("glass-measure"))
+        }
+      }
+    }
     if (s.glc) {
       const { gl: g, u } = s.glc
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -208,7 +229,7 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
       const blobs = new Float32Array(24)
       const sy = new Float32Array(6).fill(1)
       const head = s.lead === 0 ? s.a : s.b, tail = s.lead === 0 ? s.b : s.a
-      if (s.active) {
+      if (s.active && !selection) {
         if (s.vertical) {
           blobs.set([T.cy, head.x, s.q * (1 - 0.25 * thin), T.r * (1 - 0.12 * thin), T.cy, tail.x, s.q * (1 - 0.8 * thin), T.r * (1 - 0.5 * thin)], 0)
         } else {
@@ -216,19 +237,18 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
         }
       }
       sy[0] = sy[1] = s.sy.s
-      if (s.active) s.sats.slice(0, 4).forEach((d, i) => blobs.set(s.vertical ? [d.y, d.x, 0, d.r] : [d.x, d.y, 0, d.r], 8 + i * 4))
+      if (s.active && !selection) s.sats.slice(0, 4).forEach((d, i) => blobs.set(s.vertical ? [d.y, d.x, 0, d.r] : [d.x, d.y, 0, d.r], 8 + i * 4))
       g.uniform4fv(u.uBlob, blobs)
       g.uniform1fv(u.uSy, sy)
       const rips = new Float32Array(24)
       s.rips.slice(-6).forEach((p, i) => rips.set(s.vertical ? [p.y, p.x, p.age, p.amp] : [p.x, p.y, p.age, p.amp], i * 4))
       g.uniform4fv(u.uRip, rips)
-      g.uniform3f(u.uMouse, s.vertical ? s.mouse.y : s.mouse.x, s.vertical ? s.mouse.x : s.mouse.y, s.mouse.s)
       g.uniform1f(u.uDark, darkRef.current)
       g.uniform1f(u.uAmb, s.reduce ? 0 : 0.3)
       g.clearColor(0, 0, 0, 0)
       g.clear(g.COLOR_BUFFER_BIT)
       g.drawArrays(g.TRIANGLES, 0, 3)
-    } else if (dropRef.current) {
+    } else if (dropRef.current && !selection) {
       if (s.vertical) {
         dropRef.current.style.width = `${2 * (s.q + T.r)}px`
         dropRef.current.style.top = `${s.canvasTop + Math.min(s.a.x, s.b.x) - r}px`
@@ -250,11 +270,12 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
     const s = st.current
     const T = s.t
     s.time += dt
-    s.q = s.reduce ? T.q : s.q + (T.q - s.q) * Math.min(1, dt * 12)
+    const anchored = s.reduce
+    s.q = anchored ? T.q : s.q + (T.q - s.q) * Math.min(1, dt * 12)
     const bodies = [s.a, s.b]
     let still = Math.abs(T.q - s.q) < 0.1
-    if (s.reduce) {
-      s.a.x = s.b.x = T.x; s.a.v = s.b.v = 0; s.sy.s = 1; s.sats = []
+    if (anchored) {
+      s.a.x = s.b.x = T.x; s.a.v = s.b.v = 0; s.sy.s = 1; s.sy.v = 0; s.sats = []
     } else {
       bodies.forEach((B, i) => {
         const lead = i === s.lead
@@ -314,8 +335,6 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
     }
     s.rips.forEach((p) => (p.age += dt))
     s.rips = s.rips.filter((p) => p.age < 2.4)
-    const target = s.mouse.on ? 1 : 0
-    s.mouse.s += (target - s.mouse.s) * Math.min(1, dt * 7)
   }, [])
 
   const loop = React.useCallback(() => {
@@ -327,7 +346,7 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
       s.last = now
       step(dt, now)
       draw()
-      const busy = s.moving || s.rips.length || s.sats.length || s.mouse.s > 0.01
+      const busy = s.moving || s.rips.length || s.sats.length
       // ambient water keeps moving while visible; reduced-motion only animates on change
       if (s.visible && !pausedRef.current && busy) s.raf = requestAnimationFrame(tick)
       else s.raf = 0
@@ -352,8 +371,8 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
       const W = s.w + PAD * 2, Hh = s.h + PAD * 2
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) {
         cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr)
-        cv.style.width = `${W}px`; cv.style.height = `${Hh}px`
       }
+      cv.style.width = `${W}px`; cv.style.height = `${Hh}px`
     }
     if (!cv) return
     const canvasRect = cv.getBoundingClientRect()
@@ -361,7 +380,9 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
     s.pillY = rect.top - canvasRect.top
     s.canvasLeft = canvasRect.left - rect.left - nav.clientLeft
     s.canvasTop = canvasRect.top - rect.top - nav.clientTop
-    const el = active < 0 ? null : nav.querySelector<HTMLElement>(`[data-liquid-index="${active}"]`)
+    const el = active < 0 ? null : Array.from(
+      nav.querySelectorAll<HTMLElement>(`[data-liquid-index="${active}"]`),
+    ).find((item) => item.closest(".nimbus-nav") === nav)
     const box = el?.getBoundingClientRect()
     const visible = !!box && box.width > 0 && box.top >= rect.top - 1 && box.bottom <= rect.bottom + 1
     s.active = visible
@@ -420,16 +441,19 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
   React.useEffect(() => {
     const handler = () => measureRef.current()
     const ro = new ResizeObserver(handler)
+    const sectionNav = navRef.current?.querySelector(".case-study-nav")
     if (navRef.current) {
       ro.observe(navRef.current)
       navRef.current.querySelectorAll("[data-liquid-index]").forEach((el) => ro.observe(el))
     }
     window.addEventListener("resize", handler)
+    sectionNav?.addEventListener("scroll", handler, { passive: true })
     document.fonts.addEventListener("loadingdone", handler)
     document.fonts.ready.then(handler)
     return () => {
       ro.disconnect()
       window.removeEventListener("resize", handler)
+      sectionNav?.removeEventListener("scroll", handler)
       document.fonts.removeEventListener("loadingdone", handler)
     }
   }, [])
@@ -444,38 +468,10 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
     if (s.reduce) return
     s.rips.push({ x, y, age: 0, amp }); loop()
   }
-  const onMove = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || st.current.reduce) return
-    const p = local(e.clientX, e.clientY), s = st.current
-    s.mouse.x = p.x; s.mouse.y = p.y; s.mouse.on = true; loop()
-  }
-
-  React.useEffect(() => {
-    if (variant !== "action") return
-    const target = interactionTarget?.current
-    if (!target) return
-    const move = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse" || st.current.reduce || !canvasRef.current) return
-      const rect = canvasRef.current.getBoundingClientRect()
-      const s = st.current
-      s.mouse.x = event.clientX - rect.left
-      s.mouse.y = event.clientY - rect.top
-      s.mouse.on = true
-      loop()
-    }
-    const leave = () => { st.current.mouse.on = false; loop() }
-    target.addEventListener("pointermove", move)
-    target.addEventListener("pointerleave", leave)
-    return () => {
-      target.removeEventListener("pointermove", move)
-      target.removeEventListener("pointerleave", leave)
-    }
-  }, [interactionTarget, loop, variant])
 
   return (
     <div ref={navRef} role={variant === "sidebar" ? "complementary" : undefined} className={variant === "sidebar" ? "project-detail__rail nimbus-nav" : variant === "action" ? "slide-next-glass nimbus-nav" : "nav-bar nimbus-nav"} data-open={open} data-tone="light" data-gl="on"
       data-refract="off" data-indicator="off"
-      onPointerMove={onMove} onPointerLeave={() => { st.current.mouse.on = false; loop() }}
       onPointerDown={(e) => { const p = local(e.clientX, e.clientY); ripple(p.x, p.y, 0.8) }}>
       <style dangerouslySetInnerHTML={{ __html: NIMBUS_CSS }} />
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
@@ -487,7 +483,11 @@ export default function LiquidNavGlass({ active, paused = false, open = false, v
       </svg>
       <span className="nimbus-glass" aria-hidden="true" />
       <canvas className="nimbus-water" ref={canvasRef} aria-hidden="true" />
-      <span className="nimbus-drop" ref={dropRef} aria-hidden="true" />
+      {variant === "sidebar" ? (
+        <span ref={selectionRef} className="nimbus-selection-glass" data-glass-host="" data-glass-skip="" aria-hidden="true">
+          <GlassLayer surface={CASE_STUDY_GLASS_SURFACE} backdropColorFilters={CASE_STUDY_GLASS_BACKDROP} except=".case-study-nav" swell={false} pull={false} />
+        </span>
+      ) : <span className="nimbus-drop" ref={dropRef} aria-hidden="true" />}
       {children}
     </div>
   )

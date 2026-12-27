@@ -69,7 +69,7 @@ export default function AboutWhiteboard({ email, linkedinUrl }: { email: string;
         select(index)
         suppressClick.current = false
         drag.current = { index, pointerId: event.pointerId, offsetX: event.clientX - (bounds.left + bounds.width / 2), offsetY: event.clientY - (bounds.top + bounds.height / 2), startX: event.clientX, startY: event.clientY, moved: false }
-        if (index !== PHOTOS.length) event.currentTarget.setPointerCapture(event.pointerId)
+        event.currentTarget.setPointerCapture(event.pointerId)
         setDragging(index)
     }
 
@@ -78,7 +78,6 @@ export default function AboutWhiteboard({ email, linkedinUrl }: { email: string;
         const board = boardRef.current
         if (!active || active.pointerId !== event.pointerId || !board) return
         if (!active.moved && Math.hypot(event.clientX - active.startX, event.clientY - active.startY) < 5) return
-        if (!active.moved && active.index === PHOTOS.length) event.currentTarget.setPointerCapture(event.pointerId)
         active.moved = true
         const bounds = board.getBoundingClientRect()
         const x = (event.clientX - active.offsetX - bounds.left) / bounds.width * 100
@@ -114,7 +113,11 @@ export default function AboutWhiteboard({ email, linkedinUrl }: { email: string;
     }
 
     return (
-        <div ref={boardRef} className={styles.board} aria-label="Personal photographs whiteboard" onPointerDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}>
+        <div ref={boardRef} className={styles.board} aria-label="Personal photographs whiteboard" onPointerDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }} onClick={(event) => {
+            if (!(event.target instanceof Element) || !event.target.closest('a[data-kind="linkedin"]')) return
+            if (suppressClick.current && event.detail !== 0) event.preventDefault()
+            suppressClick.current = false
+        }}>
             {PHOTOS.map((photo, index) => (
                 <button key={photo.src} ref={(node) => { photoRefs.current[index] = node }} type="button" className={styles.photo} data-photo={index} data-selected={selected === index} data-dragging={dragging === index} aria-label={`${photo.alt}. Drag or use arrow keys to move.`} aria-pressed={selected === index} style={{ left: `${positions[index].x}%`, top: `${positions[index].y}%`, zIndex: order[index], transform: `translate(-50%, -50%) rotate(${photo.rotation}deg)` }} onPointerDown={(event) => onPointerDown(event, index)} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag} onFocus={() => { if (selected !== index) select(index) }} onKeyDown={(event) => onKeyDown(event, index)}>
                     <Image src={photo.src} alt="" width={photo.width} height={photo.height} draggable={false} unoptimized />
@@ -136,7 +139,7 @@ export default function AboutWhiteboard({ email, linkedinUrl }: { email: string;
                     onKeyDown: (event: KeyboardEvent<HTMLElement>) => onKeyDown(event, index),
                 }
                 return stickerIndex === 0 ? (
-                    <a key={sticker.label} {...common} data-kind="linkedin" ref={(node) => { photoRefs.current[index] = node }} href={linkedinUrl} target="_blank" rel="noopener noreferrer" draggable={false} onPointerLeave={() => { if (drag.current?.index === index && !drag.current.moved) { drag.current = null; setDragging(null) } }} onClick={(event) => { if (suppressClick.current && event.detail !== 0) event.preventDefault(); suppressClick.current = false }}>
+                    <a key={sticker.label} {...common} data-kind="linkedin" ref={(node) => { photoRefs.current[index] = node }} href={linkedinUrl} target="_blank" rel="noopener noreferrer" draggable={false}>
                         <span className={styles.linkedinMark} aria-hidden="true">in</span>
                         <span className={styles.linkedinLabel}>LinkedIn</span>
                     </a>

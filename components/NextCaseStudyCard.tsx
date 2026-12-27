@@ -1,21 +1,19 @@
 "use client"
 
 import Link from "next/link"
-import { useRef } from "react"
-import LiquidNavGlass from "@/components/LiquidNavGlass"
+import { GlassLayer } from "@/components/liquid-glass/glass-layer"
+import { CASE_STUDY_GLASS_BACKDROP, CASE_STUDY_GLASS_SURFACE } from "@/components/liquid-glass/case-study-glass"
 
 export default function NextCaseStudyCard({ slug, title }: { slug: string; title: string }) {
-    const linkRef = useRef<HTMLAnchorElement>(null)
 
     return (
         <div className="project-detail__rail-next-shell">
-            <LiquidNavGlass active={-1} variant="action" interactionTarget={linkRef}>
-                <Link ref={linkRef} className="project-detail__rail-next" href={`/work/${slug}`}>
+                <Link className="project-detail__rail-next" href={`/work/${slug}`} data-glass-host="">
+                    <GlassLayer surface={CASE_STUDY_GLASS_SURFACE} backdropColorFilters={CASE_STUDY_GLASS_BACKDROP} />
                     <span>Next case study</span>
                     <strong>{title}</strong>
                     <span aria-hidden="true">→</span>
                 </Link>
-            </LiquidNavGlass>
         </div>
     )
 }

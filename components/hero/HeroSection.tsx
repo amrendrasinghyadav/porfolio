@@ -29,21 +29,20 @@ export default function HeroSection({ showTexture = true, animateHeadline = fals
                 aria-hidden="true"
             />}
             <div className={styles.tracking} data-glass-track>
-                <h1 id="portfolio-headline" className={styles.headline} data-reveal-pending={animateHeadline ? "" : undefined}>
-                    <TextRun>I DESIGN</TextRun>{" "}
+                <h1 id="portfolio-headline" className={styles.headline} aria-label="There is always a better way to do things." data-reveal-pending={animateHeadline ? "" : undefined}>
+                    <TextRun>THERE IS</TextRun>{" "}
                     <br className={styles.mobileBreak} />
-                    <TextRun>THINGS</TextRun>{" "}
-                    <br className={styles.desktopBreak} />
-                    <TextRun italic>that</TextRun>{" "}
-                    <br className={styles.mobileBreak} />
-                    <TextRun>FEEL SIMPLE</TextRun>{" "}
+                    <TextRun>ALWAYS A</TextRun>{" "}
                     <br />
-                    <TextRun>AND TIMELESS.</TextRun>
+                    <TextRun italic>better</TextRun>{" "}
+                    <TextRun>WAY TO</TextRun>{" "}
+                    <br />
+                    <TextRun>DO THINGS.</TextRun>
                 </h1>
             </div>
             {animateHeadline && <noscript><style>{"#portfolio-headline[data-reveal-pending] [data-glass-text] > :first-child { color: inherit; }"}</style></noscript>}
             {animateHeadline && <HeadlineReveal sceneId={sceneId} />}
-            <GlassBubble key={showTexture ? "textured" : "plain"} sceneId={sceneId} />
+            {animateHeadline && <GlassBubble sceneId={sceneId} />}
         </section>
     )
 }
