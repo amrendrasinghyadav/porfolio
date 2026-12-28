@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { type KeyboardEvent } from "react"
+import NextSlideArea from "./NextSlideArea"
+import { useSlideNavigation } from "./useSlideNavigation"
 
 type ProjectHeroVideosProps = {
     title: string
@@ -11,22 +13,28 @@ export default function ProjectHeroVideos({
     title,
     videos,
 }: ProjectHeroVideosProps) {
-    const [activeIndex, setActiveIndex] = useState(0)
+    const { activeIndex, transitioning, previous, next, choose } = useSlideNavigation(videos.length)
     const activeVideo = videos[activeIndex]
 
-    const showPrevious = () => {
-        setActiveIndex((current) =>
-            current === 0 ? videos.length - 1 : current - 1,
-        )
-    }
-
-    const showNext = () => {
-        setActiveIndex((current) => (current + 1) % videos.length)
+    const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault()
+            if (event.key === "ArrowLeft") previous()
+            else next()
+        }
     }
 
     return (
-        <figure className="project-detail__hero project-detail__hero--video-carousel">
-            <div className="project-hero-videos__media">
+        <figure className="project-detail__hero project-detail__hero--video-carousel" tabIndex={0} onKeyDown={handleKeyDown}>
+            <NextSlideArea
+                className="project-hero-videos__media"
+                activeIndex={activeIndex}
+                slideCount={videos.length}
+                transitioning={transitioning}
+                onPrevious={previous}
+                onNext={next}
+            >
                 <video
                     key={activeVideo}
                     src={activeVideo}
@@ -37,7 +45,7 @@ export default function ProjectHeroVideos({
                     preload="metadata"
                     aria-label={`${title} interface demonstration ${activeIndex + 1} of ${videos.length}`}
                 />
-            </div>
+            </NextSlideArea>
 
             <figcaption
                 className="project-hero-videos__controls"
@@ -45,7 +53,7 @@ export default function ProjectHeroVideos({
             >
                 <button
                     type="button"
-                    onClick={showPrevious}
+                    onClick={previous}
                     aria-label="Show previous demonstration"
                 >
                     ←
@@ -57,7 +65,7 @@ export default function ProjectHeroVideos({
                                 index === activeIndex ? "is-active" : undefined
                             }
                             type="button"
-                            onClick={() => setActiveIndex(index)}
+                            onClick={() => choose(index)}
                             aria-label={`Show demonstration ${index + 1}`}
                             aria-pressed={index === activeIndex}
                             key={video}
@@ -68,7 +76,7 @@ export default function ProjectHeroVideos({
                 </div>
                 <button
                     type="button"
-                    onClick={showNext}
+                    onClick={next}
                     aria-label="Show next demonstration"
                 >
                     →

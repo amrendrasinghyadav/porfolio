@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, type KeyboardEvent } from "react"
+import { type KeyboardEvent } from "react"
 import NextSlideArea from "./NextSlideArea"
+import { useSlideNavigation } from "./useSlideNavigation"
 
 const PROCESS_SLIDES = [
     {
@@ -394,27 +395,18 @@ export default function ProcessSlides({
                   UNIT_TURNS_THIRD_SLIDE,
               ]
             : PROCESS_SLIDES
-    const [activeIndex, setActiveIndex] = useState(0)
-
-    const showPrevious = () => {
-        setActiveIndex((current) => Math.max(0, current - 1))
-    }
-
-    const showNext = () => {
-        setActiveIndex((current) =>
-            (current + 1) % slides.length,
-        )
-    }
+    const { activeIndex, transitioning, trackRef, onTransitionEnd, previous, next, choose } = useSlideNavigation(slides.length)
 
     const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+        if (event.target !== event.currentTarget) return
         if (event.key === "ArrowLeft") {
             event.preventDefault()
-            showPrevious()
+            previous()
         }
 
         if (event.key === "ArrowRight") {
             event.preventDefault()
-            showNext()
+            next()
         }
     }
 
@@ -429,10 +421,15 @@ export default function ProcessSlides({
         >
             <NextSlideArea
                 className="process-slides__viewport"
-                onPrevious={showPrevious}
-                onNext={showNext}
+                activeIndex={activeIndex}
+                slideCount={slides.length}
+                transitioning={transitioning}
+                onPrevious={previous}
+                onNext={next}
             >
                 <div
+                    ref={trackRef}
+                    onTransitionEnd={onTransitionEnd}
                     className="process-slides__track"
                     style={{ transform: `translateX(-${activeIndex * 100}%)` }}
                 >
@@ -500,7 +497,7 @@ export default function ProcessSlides({
                             type="button"
                             aria-label={`Show frame ${index + 1}: ${slide.title}`}
                             aria-pressed={activeIndex === index}
-                            onClick={() => setActiveIndex(index)}
+                            onClick={() => choose(index)}
                             key={slide.title}
                         >
                             <span className="process-slides__thumbnail">

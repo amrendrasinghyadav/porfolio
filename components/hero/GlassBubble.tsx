@@ -9,6 +9,9 @@ import styles from "./HeroSection.module.css"
 const ENTRANCE_DURATION_MS = 380
 const TRACK_SPRING = { stiffness: 0.22, damping: 0.66 }
 const RETURN_SPRING = { stiffness: 0.011, damping: 0.82 }
+const FOLLOW_FREQUENCY = 0.24
+const BOUNDARY_EXPANSION = 0.06
+const BOUNDARY_HYSTERESIS = 8
 
 type GlassBubbleProps = {
     sceneId: string
@@ -55,13 +58,11 @@ function connectGlassCursor(
 
     function hide() {
         delete canvas.dataset.glassVisible
-        delete tracking.dataset.glassActive
     }
 
     function leave() {
         if (pointer) returning = true
         pointer = null
-        delete tracking.dataset.glassActive
         if (!hover.matches) {
             hide()
             cancelAnimationFrame(frame)
@@ -86,6 +87,25 @@ function connectGlassCursor(
         // Convert headline-local pixels to the coordinates used by the scene texture.
         spring.tx = x + (area.left - hero.left)
         spring.ty = y + (area.top - hero.top)
+    }
+
+    function containsPointer(clientX: number, clientY: number) {
+        const area = tracking.getBoundingClientRect()
+        const hero = scene.getBoundingClientRect()
+        const hysteresis = pointer ? BOUNDARY_HYSTERESIS : 0
+        const nav = document.querySelector<HTMLElement>(".site-header nav")
+        const navBounds = nav?.getBoundingClientRect()
+        const navVisible = nav && nav.closest("[data-hidden='true']") === null && navBounds && navBounds.bottom > 0
+        const radius = Math.min(size, hero.width * 0.36) * 1.2 / 2
+        const safeTop = navVisible ? navBounds.bottom + radius * (1 + maxStretch) + 16 : hero.top
+        const left = Math.max(hero.left, 0, area.left - area.width * BOUNDARY_EXPANSION - hysteresis)
+        const right = Math.min(hero.right, window.innerWidth, area.right + area.width * BOUNDARY_EXPANSION + hysteresis)
+        const top = Math.max(hero.top, 0, safeTop, area.top - area.height * BOUNDARY_EXPANSION - hysteresis)
+        const bottom = Math.min(hero.bottom, window.innerHeight, area.bottom + area.height * BOUNDARY_EXPANSION + hysteresis)
+        const pointedElement = document.elementFromPoint(clientX, clientY)
+        return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom
+            && scene.contains(pointedElement)
+            && !pointedElement?.closest("a, button, input, select, textarea, [role='button']")
     }
 
     function setIdleTarget(time: number, animate = true) {
@@ -136,7 +156,6 @@ function connectGlassCursor(
         } else if (!canvas.dataset.glassVisible) {
             canvas.dataset.glassVisible = "true"
         }
-        if (rendered && pointer) tracking.dataset.glassActive = "true"
     }
 
     function tick(time: number) {
@@ -171,13 +190,28 @@ function connectGlassCursor(
 
         /* Frames, not milliseconds. Bencho raises damping to dt so
            the spring sheds the same amount of energy on a dropped frame. */
-        const dt = previousTime ? clamp((time - previousTime) / 16.67, 0, 2.5) : 1
-        const { stiffness, damping: frameDamping } = returning ? RETURN_SPRING : TRACK_SPRING
-        const damping = frameDamping ** dt
-        spring.vx = (spring.vx + (spring.tx - spring.x) * stiffness * dt) * damping
-        spring.vy = (spring.vy + (spring.ty - spring.y) * stiffness * dt) * damping
-        spring.x = clamp(spring.x + spring.vx * dt, 0, width)
-        spring.y = clamp(spring.y + spring.vy * dt, 0, height)
+        const elapsed = previousTime ? Math.max((time - previousTime) / 16.67, 0) : 1
+        if (pointer && !returning) {
+            // Exact critically damped spring: velocity carries through state changes.
+            const dt = elapsed
+            const decay = Math.exp(-FOLLOW_FREQUENCY * dt)
+            const dx = spring.x - spring.tx
+            const dy = spring.y - spring.ty
+            const cx = spring.vx + FOLLOW_FREQUENCY * dx
+            const cy = spring.vy + FOLLOW_FREQUENCY * dy
+            spring.x = clamp(spring.tx + (dx + cx * dt) * decay, 0, width)
+            spring.y = clamp(spring.ty + (dy + cy * dt) * decay, 0, height)
+            spring.vx = (spring.vx - FOLLOW_FREQUENCY * cx * dt) * decay
+            spring.vy = (spring.vy - FOLLOW_FREQUENCY * cy * dt) * decay
+        } else {
+            const dt = Math.min(elapsed, 2.5)
+            const { stiffness, damping: frameDamping } = returning ? RETURN_SPRING : TRACK_SPRING
+            const damping = frameDamping ** dt
+            spring.vx = (spring.vx + (spring.tx - spring.x) * stiffness * dt) * damping
+            spring.vy = (spring.vy + (spring.ty - spring.y) * stiffness * dt) * damping
+            spring.x = clamp(spring.x + spring.vx * dt, 0, width)
+            spring.y = clamp(spring.y + spring.vy * dt, 0, height)
+        }
 
         const moving = !motion.matches && (
             Math.hypot(spring.tx - spring.x, spring.ty - spring.y) > 0.06
@@ -202,6 +236,10 @@ function connectGlassCursor(
 
     function track(event: PointerEvent) {
         if (!introduced || !hover.matches || event.pointerType !== "mouse") return
+        if (!containsPointer(event.clientX, event.clientY)) {
+            if (pointer) leave()
+            return
+        }
         returning = false
         pointer = { x: event.clientX, y: event.clientY }
         setTarget(pointer.x, pointer.y)
@@ -214,6 +252,7 @@ function connectGlassCursor(
             settle()
             draw()
         } else {
+            if (!previousTime) previousTime = performance.now()
             schedule()
         }
     }
@@ -224,14 +263,17 @@ function connectGlassCursor(
             schedule()
             return
         }
-        const pointedElement = document.elementFromPoint(pointer.x, pointer.y)
-        if (!tracking.contains(pointedElement)) {
+        if (!containsPointer(pointer.x, pointer.y)) {
             leave()
             return
         }
         setTarget(pointer.x, pointer.y)
         if (motion.matches) settle()
         schedule()
+    }
+
+    function pointerOut(event: PointerEvent) {
+        if (!event.relatedTarget) leave()
     }
 
     function initialize() {
@@ -295,10 +337,9 @@ function connectGlassCursor(
     scene.addEventListener("hero-reveal-frame", invalidate)
     canvas.addEventListener("webglcontextlost", contextLost)
     canvas.addEventListener("webglcontextrestored", initialize)
-    tracking.addEventListener("pointerenter", track)
-    tracking.addEventListener("pointermove", track)
-    tracking.addEventListener("pointerleave", leave)
-    tracking.addEventListener("pointercancel", leave)
+    window.addEventListener("pointermove", track)
+    window.addEventListener("pointerout", pointerOut)
+    window.addEventListener("pointercancel", leave)
     hover.addEventListener("change", hoverChanged)
     motion.addEventListener("change", syncPointer)
     window.addEventListener("resize", invalidate)
@@ -317,10 +358,9 @@ function connectGlassCursor(
         scene.removeEventListener("hero-reveal-frame", invalidate)
         canvas.removeEventListener("webglcontextlost", contextLost)
         canvas.removeEventListener("webglcontextrestored", initialize)
-        tracking.removeEventListener("pointerenter", track)
-        tracking.removeEventListener("pointermove", track)
-        tracking.removeEventListener("pointerleave", leave)
-        tracking.removeEventListener("pointercancel", leave)
+        window.removeEventListener("pointermove", track)
+        window.removeEventListener("pointerout", pointerOut)
+        window.removeEventListener("pointercancel", leave)
         hover.removeEventListener("change", hoverChanged)
         motion.removeEventListener("change", syncPointer)
         window.removeEventListener("resize", invalidate)

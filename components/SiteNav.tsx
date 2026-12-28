@@ -151,7 +151,7 @@ export default function SiteNav() {
                 <Link className={`${styles.item} ${styles.logoLink}`} href="/" aria-label="Amrendra — Home">
                     <video className={styles.logo} src="/brand/hive-cats.webm" width="28" height="28" autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
                     <div className={`nav-bar__logo-preview ${styles.logoPreview}`} data-glass-skip="" aria-hidden="true">
-                        <GlassCard key={pathname} surface="frosted" tintAmount={0.15} faceSaturation={0.2} className={styles.previewCard}>
+                        <GlassCard key={pathname} surface="frosted" tintAmount={0.7} tintColor="rgba(255, 255, 255, 0.8)" adaptive={false} faceSaturation={0.08} className={styles.previewCard}>
                             <video src="/brand/cat-typing.webm" autoPlay muted loop playsInline preload="metadata" />
                         </GlassCard>
                     </div>

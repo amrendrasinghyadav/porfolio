@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, type KeyboardEvent } from "react"
+import { type KeyboardEvent } from "react"
 import NextSlideArea from "./NextSlideArea"
+import { useSlideNavigation } from "./useSlideNavigation"
 
 const FIRST_FINAL_PRODUCT_SLIDE = {
     title: "Organization setup",
@@ -69,55 +70,18 @@ export default function FinalProductSlides({
             : {}),
         ...(slideContent?.[index] ?? {}),
     }))
-    const firstFinalProductSlide = finalProductSlides[0]
-    const [activeIndex, setActiveIndex] = useState(0)
-    const [trackIndex, setTrackIndex] = useState(0)
-    const [isResettingTrack, setIsResettingTrack] = useState(false)
-
-    const showNext = () => {
-        if (trackIndex === finalProductSlides.length) return
-
-        setActiveIndex((current) =>
-            (current + 1) % finalProductSlides.length,
-        )
-        setTrackIndex((current) => current + 1)
-    }
-
-    const showPrevious = () => {
-        if (trackIndex === finalProductSlides.length) return
-
-        setActiveIndex((current) => Math.max(0, current - 1))
-        setTrackIndex((current) => Math.max(0, current - 1))
-    }
-
-    const chooseSlide = (index: number) => {
-        setIsResettingTrack(false)
-        setActiveIndex(index)
-        setTrackIndex(index)
-    }
-
-    const handleTrackTransitionEnd = () => {
-        if (trackIndex !== finalProductSlides.length) return
-
-        setIsResettingTrack(true)
-        setTrackIndex(0)
-
-        window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-                setIsResettingTrack(false)
-            })
-        })
-    }
+    const { activeIndex, transitioning, trackRef, onTransitionEnd, previous, next, choose } = useSlideNavigation(finalProductSlides.length)
 
     const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+        if (event.target !== event.currentTarget) return
         if (event.key === "ArrowLeft") {
             event.preventDefault()
-            showPrevious()
+            previous()
         }
 
         if (event.key === "ArrowRight") {
             event.preventDefault()
-            showNext()
+            next()
         }
     }
 
@@ -132,16 +96,19 @@ export default function FinalProductSlides({
         >
             <NextSlideArea
                 className="final-product-slides__viewport"
-                onPrevious={showPrevious}
-                onNext={showNext}
+                activeIndex={activeIndex}
+                slideCount={finalProductSlides.length}
+                transitioning={transitioning}
+                onPrevious={previous}
+                onNext={next}
             >
                 <div
+                    ref={trackRef}
                     className="final-product-slides__track"
                     style={{
-                        transform: `translate3d(-${trackIndex * 100}%, 0, 0)`,
-                        transition: isResettingTrack ? "none" : undefined,
+                        transform: `translate3d(-${activeIndex * 100}%, 0, 0)`,
                     }}
-                    onTransitionEnd={handleTrackTransitionEnd}
+                    onTransitionEnd={onTransitionEnd}
                 >
                     {finalProductSlides.map((slide, index) => (
                         <figure
@@ -181,39 +148,6 @@ export default function FinalProductSlides({
                         </figure>
                     ))}
 
-                    <figure
-                        className="final-product-slides__frame final-product-slides__frame--image"
-                        aria-hidden="true"
-                    >
-                        <p className="final-product-slides__description">
-                            <strong>
-                                {firstFinalProductSlide.descriptionLead}
-                            </strong>
-                            <span aria-hidden="true"> - </span>
-                            {firstFinalProductSlide.description}
-                        </p>
-                        <div className="final-product-slides__media">
-                            {"video" in firstFinalProductSlide &&
-                            firstFinalProductSlide.video ? (
-                                <video
-                                    className="final-product-slides__video"
-                                    src={firstFinalProductSlide.video}
-                                    aria-hidden="true"
-                                    autoPlay
-                                    muted
-                                    loop
-                                    playsInline
-                                    preload="metadata"
-                                />
-                            ) : (
-                                <img
-                                    className="final-product-slides__image"
-                                    src={firstFinalProductSlide.image}
-                                    alt=""
-                                />
-                            )}
-                        </div>
-                    </figure>
                 </div>
             </NextSlideArea>
 
@@ -227,7 +161,7 @@ export default function FinalProductSlides({
                         type="button"
                         aria-label={`Show screen ${index + 1}: ${slide.title}`}
                         aria-pressed={activeIndex === index}
-                        onClick={() => chooseSlide(index)}
+                        onClick={() => choose(index)}
                         key={slide.title}
                     >
                         <img

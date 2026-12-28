@@ -22,7 +22,8 @@
     display: block;
 }
 
-.stage .rippleTag {
+.stage .rippleTag,
+.slideArea .rippleTag {
     position: absolute;
     z-index: 3;
     width: 104px;
@@ -37,6 +38,26 @@
     transform: scale(0);
     pointer-events: none;
     transform-origin: center;
+}
+
+.directionLabels {
+    display: inline-grid;
+}
+
+.directionLabels > span {
+    grid-area: 1 / 1;
+    transition: opacity 140ms ease;
+}
+
+.directionLabels[data-direction="previous"] > :last-child,
+.directionLabels[data-direction="next"] > :first-child {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .directionLabels > span {
+        transition: none;
+    }
 }
 
 .worksAccessible {

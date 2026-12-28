@@ -101,6 +101,7 @@ export default function SelectedWorkCarousel() {
         let visible = false
         let disposed = false
         let entered = false
+        let entranceComplete = introSeen
         let frame = 0
         let visual = 0
         let target = 0
@@ -210,10 +211,16 @@ export default function SelectedWorkCarousel() {
         // Mirror the shader's screen-to-texture mapping so only visible image
         // pixels can be targeted, including where the glass lip refracts them.
         const hitProject = (clientX: number, clientY: number) => {
-            if (!uniforms || !atlasPixels || !canInteract(performance.now())) return -1
+            if (!entranceComplete) return -1
             const rect = stage.getBoundingClientRect()
             if (clientX < Math.max(rect.left, 0) || clientX >= Math.min(rect.right, window.innerWidth) ||
                 clientY < Math.max(rect.top, 0) || clientY >= Math.min(rect.bottom, window.innerHeight)) return -1
+
+            if (phase === Phase.FALLBACK) {
+                const element = document.elementFromPoint(clientX, clientY)?.closest(".project-card")
+                return element ? cardsRef.current.findIndex((card) => !!card && card.contains(element)) : -1
+            }
+            if (!uniforms || !atlasPixels) return -1
 
             let x = clientX - rect.left - rect.width / 2
             let y = rect.top + rect.height / 2 - clientY
@@ -256,11 +263,26 @@ export default function SelectedWorkCarousel() {
 
         const fallback = () => {
             unlockScroll()
+            entranceComplete = true
+            introEntered = true
             setPhase(Phase.FALLBACK)
             readTarget()
             visual = target
             showDOM(1)
             if (renderer) renderer.domElement.style.display = "none"
+        }
+
+        const paintTag = (rect: DOMRect) => {
+            const tagX = clamp(hover.x + 14, -rect.width / 2 + TAG_WIDTH / 2, rect.width / 2 - TAG_WIDTH / 2)
+            const tagY = clamp(hover.y - 20, -rect.height / 2 + TAG_HEIGHT / 2, rect.height / 2 - TAG_HEIGHT / 2)
+            uniforms?.uTag.value.set(tagX, tagY, 0, 0)
+            if (tagRef.current) {
+                const tag = tagRef.current
+                tag.style.left = `${rect.width / 2 + tagX - TAG_WIDTH / 2}px`
+                tag.style.top = `${rect.height / 2 - tagY - TAG_HEIGHT / 2}px`
+                tag.style.opacity = String(hover.amount)
+                tag.style.transform = `scale(${hover.amount})`
+            }
         }
 
         const render = (now: number) => {
@@ -352,16 +374,7 @@ export default function SelectedWorkCarousel() {
             uniforms.uBlend.value = 14 * g / endScale
             uniforms.uBandTop.value = rect.height * CAROUSEL.topBand
             uniforms.uBandBottom.value = rect.height * CAROUSEL.bottomBand
-            const tagX = clamp(hover.x + 14, -rect.width / 2 + TAG_WIDTH / 2, rect.width / 2 - TAG_WIDTH / 2)
-            const tagY = clamp(hover.y - 20, -rect.height / 2 + TAG_HEIGHT / 2, rect.height / 2 - TAG_HEIGHT / 2)
-            uniforms.uTag.value.set(tagX, tagY, 0, 0)
-            if (tagRef.current) {
-                const tag = tagRef.current
-                tag.style.left = `${rect.width / 2 + tagX - TAG_WIDTH / 2}px`
-                tag.style.top = `${rect.height / 2 - tagY - TAG_HEIGHT / 2}px`
-                tag.style.opacity = String(hover.amount)
-                tag.style.transform = `scale(${hover.amount})`
-            }
+            paintTag(rect)
 
             // The original signed-distance-field bridges are only part of the
             // unfurl. They dissolve before the interactive browsing state.
@@ -428,10 +441,12 @@ export default function SelectedWorkCarousel() {
                 showDOM(1)
             }
             const stageBounds = stage.getBoundingClientRect()
-            const interactive = canInteract(now)
+            const interactive = entranceComplete
             if (!interactive) hideTag()
             const pointedElement = pointer.seeded ? document.elementFromPoint(pointer.x, pointer.y) : null
-            pointer.inside = interactive && !!pointedElement && stage.contains(pointedElement) && !pointedElement.closest("a, button")
+            const fallbackCard = phase === Phase.FALLBACK && pointedElement?.closest(".project-card")
+            pointer.inside = interactive && !!pointedElement && stage.contains(pointedElement) &&
+                (!pointedElement.closest("a, button") || !!fallbackCard)
             const previousHover = hoveredProject
             hoveredProject = pointer.inside ? hitProject(pointer.x, pointer.y) : -1
             hoveredProjectRef.current = hoveredProject
@@ -454,7 +469,8 @@ export default function SelectedWorkCarousel() {
             hover.leanY += ((strength ? clamp((wantedY - centerY) * 0.025, -7, 7) : 0) - hover.leanY) * chase
             if (Math.abs(hover.amount - (inside ? 1 : 0)) < 0.001) hover.amount = inside ? 1 : 0
             render(now)
-            if (phase === Phase.INTRO || (phase === Phase.BROWSING && (Math.abs(target - visual) > 0.0005 || now - lastInput < 250 || Math.abs(hover.amount - (inside ? 1 : 0)) > 0.001 || Math.abs(hover.leanX - (strength ? clamp(wantedX * 0.025, -7, 7) : 0)) > 0.05 || Math.abs(hover.leanY - (strength ? clamp((wantedY - centerY) * 0.025, -7, 7) : 0)) > 0.05 || (inside && (Math.abs(hover.x - wantedX) > 0.1 || Math.abs(hover.y - wantedY) > 0.1))))) {
+            if (phase === Phase.FALLBACK) paintTag(stageBounds)
+            if (phase === Phase.INTRO || ((phase === Phase.BROWSING || phase === Phase.FALLBACK) && (Math.abs(target - visual) > 0.0005 || now - lastInput < 250 || Math.abs(hover.amount - (inside ? 1 : 0)) > 0.001 || Math.abs(hover.leanX - (strength ? clamp(wantedX * 0.025, -7, 7) : 0)) > 0.05 || Math.abs(hover.leanY - (strength ? clamp((wantedY - centerY) * 0.025, -7, 7) : 0)) > 0.05 || (inside && (Math.abs(hover.x - wantedX) > 0.1 || Math.abs(hover.y - wantedY) > 0.1))))) {
                 frame = requestAnimationFrame(paint)
             }
         }
@@ -466,7 +482,7 @@ export default function SelectedWorkCarousel() {
             pointer.x = event.clientX
             pointer.y = event.clientY
             pointer.inside = !(event.target as Element).closest("a, button")
-            if (!pointer.seeded && canInteract(performance.now())) {
+            if (!pointer.seeded && entranceComplete) {
                 const rect = stage.getBoundingClientRect()
                 hover.x = event.clientX - rect.left - rect.width / 2
                 hover.y = rect.top + rect.height / 2 - event.clientY
@@ -531,6 +547,8 @@ export default function SelectedWorkCarousel() {
 
         const buildTimeline = () => {
             timeline = gsap.timeline({ paused: true, onUpdate: schedule, onInterrupt: unlockScroll, onComplete: () => {
+                entranceComplete = true
+                introEntered = true
                 setPhase(Phase.BROWSING)
                 target = visual = previousTarget = 0
                 lastInput = performance.now()
@@ -561,8 +579,9 @@ export default function SelectedWorkCarousel() {
         const startEntry = () => {
             if (disposed || entered || !ready || !visible) return
             entered = true
-            introEntered = true
             if (reduced.matches) {
+                entranceComplete = true
+                introEntered = true
                 Object.assign(state, { progress: 1, launch: 1, spread: 1, spin: TAU, shift: 1, opacity: 1 })
                 setPhase(Phase.BROWSING)
                 readTarget()
@@ -703,7 +722,6 @@ export default function SelectedWorkCarousel() {
             if (phase === Phase.BROWSING || phase === Phase.FALLBACK) {
                 readTarget()
                 if (!canInteract(performance.now())) {
-                    hideTag()
                     showDOM(0)
                 }
                 schedule()

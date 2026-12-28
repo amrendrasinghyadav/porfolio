@@ -51,6 +51,12 @@
     text-align: center;
 }
 
+.headline,
+.headline * {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
 .run {
     white-space: nowrap;
 }
@@ -83,13 +89,10 @@
 
 .tracking {
     position: relative;
+    cursor: default;
     /* Expand the hit area while keeping the headline's grid footprint. */
     padding: 12px;
     margin: -12px;
-}
-
-.tracking[data-glass-active] {
-    cursor: none;
 }
 
 .canvas {

@@ -90,7 +90,19 @@
     backdrop-filter: blur(3px) saturate(150%);
     -webkit-backdrop-filter: blur(3px) saturate(150%);
 }
+/* Soften strong backdrop colors without obscuring the refracted glass. */
+.previewCard::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: rgb(255 255 255 / 68%);
+    pointer-events: none;
+}
 .logoLink .logoPreview video {
+    position: relative;
+    z-index: 1;
     border-radius: max(0px, calc(var(--nav-corner-radius) - var(--preview-padding)));
 }
 .logoLink:hover .logoPreview,
